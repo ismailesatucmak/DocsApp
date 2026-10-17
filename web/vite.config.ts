@@ -1,8 +1,8 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
-import { readFile } from 'node:fs/promises'
-import { basename } from 'node:path'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { basename, dirname } from 'node:path'
 
 // The bundle is served by WebViewAssetLoader at https://appassets.androidplatform.net/viewer/
 const OUT_DIR = fileURLToPath(new URL('../app/src/main/assets/viewer', import.meta.url))
@@ -23,6 +23,16 @@ function sampleDocuments(): Plugin {
         const sample = url.searchParams.get('sample')
         // Allow "local/<file>" (git-ignored private samples) but never escape the samples dir.
         if (sample) current = sample.startsWith('local/') ? `local/${basename(sample)}` : basename(sample)
+        // Dev-only: saved bytes from the editor land in samples/local/roundtrip/ for fidelity checks.
+        if (url.pathname === '/dev/save' && req.method === 'POST') {
+          const chunks: Buffer[] = []
+          for await (const chunk of req) chunks.push(chunk as Buffer)
+          const target = `${SAMPLES_DIR}local/roundtrip/${basename(url.searchParams.get('name') ?? 'saved.docx')}`
+          await mkdir(dirname(target), { recursive: true })
+          await writeFile(target, Buffer.concat(chunks))
+          res.end(target)
+          return
+        }
         if (url.pathname !== '/doc/current') return next()
         try {
           res.setHeader('Cache-Control', 'no-store')

@@ -43,9 +43,17 @@ fun DocsNavHost(incomingDocuments: Flow<Uri>) {
             HomeScreen(onOpenDocument = { uri -> navController.navigate(ViewerRoute(uri.toString())) })
         }
         composable<ViewerRoute> {
-            ViewerScreen(onBack = {
-                if (!navController.popBackStack()) navController.navigate(HomeRoute)
-            })
+            ViewerScreen(
+                onBack = {
+                    if (!navController.popBackStack()) navController.navigate(HomeRoute)
+                },
+                // A saved copy replaces the original on the back stack so back returns to where the user came from.
+                onOpenCopy = { uri ->
+                    navController.navigate(ViewerRoute(uri.toString())) {
+                        popUpTo<ViewerRoute> { inclusive = true }
+                    }
+                },
+            )
         }
     }
 }

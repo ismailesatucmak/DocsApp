@@ -10,13 +10,19 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dev.docsapp.document.OpenedDocument
 import dev.docsapp.document.describe
+import dev.docsapp.editing.DocumentSaver
+import dev.docsapp.editing.SaveOutcome
 import dev.docsapp.library.RecentEntry
 import dev.docsapp.libraryStore
 import dev.docsapp.navigation.ViewerRoute
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -26,6 +32,28 @@ sealed interface ViewerState {
     data object Failed : ViewerState
 }
 
+enum class SaveTarget { Overwrite, Copy }
+
+/** What happens once a save succeeds. */
+enum class AfterSave { Stay, StopEditing, Exit }
+
+data class EditState(
+    val canEdit: Boolean = false,
+    val canOverwrite: Boolean = false,
+    val saving: Boolean = false,
+)
+
+sealed interface ViewerEvent {
+    data class Message(val text: String) : ViewerEvent
+    /** Mark the editor clean (after an overwrite). */
+    data object Saved : ViewerEvent
+    /** A copy was written; show it instead of the original. */
+    data class OpenCopy(val uri: Uri) : ViewerEvent
+    data object StopEditing : ViewerEvent
+    /** A save started from the "unsaved changes" dialog finished; leave the viewer. */
+    data object Exit : ViewerEvent
+}
+
 class ViewerViewModel(
     application: Application,
     savedStateHandle: SavedStateHandle,
@@ -33,8 +61,16 @@ class ViewerViewModel(
 
     private val uri: Uri = Uri.parse(savedStateHandle.toRoute<ViewerRoute>().uri)
     private val store = application.libraryStore
+    private val saver = DocumentSaver(application)
     private val _state = MutableStateFlow<ViewerState>(ViewerState.Loading)
     val state: StateFlow<ViewerState> = _state.asStateFlow()
+    private val _edit = MutableStateFlow(EditState())
+    val edit: StateFlow<EditState> = _edit.asStateFlow()
+    private val _events = Channel<ViewerEvent>(Channel.BUFFERED)
+    val events: Flow<ViewerEvent> = _events.receiveAsFlow()
+
+    private var pendingTarget: SaveTarget? = null
+    private var afterSave = AfterSave.Stay
 
     init {
         viewModelScope.launch {
@@ -47,10 +83,73 @@ class ViewerViewModel(
                 return@launch
             }
             _state.value = ViewerState.Ready(document)
+            _edit.value = EditState(
+                canEdit = document.extension == "docx",
+                canOverwrite = withContext(Dispatchers.IO) { saver.canOverwrite(uri) },
+            )
             if (resolver.canReopenLater(uri)) {
                 store.recordOpened(RecentEntry(uri.toString(), document.displayName, document.sizeBytes, System.currentTimeMillis()))
             }
         }
+    }
+
+    /** Records where the next editor output should go; the screen then asks the editor for its bytes. */
+    fun beginSave(target: SaveTarget, after: AfterSave = AfterSave.Stay): Boolean {
+        if (_edit.value.saving) return false
+        if (target == SaveTarget.Overwrite && !_edit.value.canOverwrite) return false
+        pendingTarget = target
+        afterSave = after
+        _edit.update { it.copy(saving = true) }
+        return true
+    }
+
+    fun onDocumentBytes(bytes: ByteArray) {
+        val target = pendingTarget ?: return
+        val document = (state.value as? ViewerState.Ready)?.document ?: return
+        pendingTarget = null
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                when (target) {
+                    SaveTarget.Overwrite -> saver.overwrite(document, bytes)
+                    SaveTarget.Copy -> saver.saveCopy(document, bytes)
+                }
+            }
+            _edit.update { it.copy(saving = false) }
+            when (outcome) {
+                is SaveOutcome.Failed -> _events.send(ViewerEvent.Message(failureText(target, outcome.reason)))
+                is SaveOutcome.Saved -> onSaved(target, outcome)
+            }
+        }
+    }
+
+    fun onSaveFailed(reason: String) {
+        val target = pendingTarget ?: SaveTarget.Copy
+        pendingTarget = null
+        _edit.update { it.copy(saving = false) }
+        viewModelScope.launch { _events.send(ViewerEvent.Message(failureText(target, reason))) }
+    }
+
+    private suspend fun onSaved(target: SaveTarget, outcome: SaveOutcome.Saved) {
+        when (target) {
+            SaveTarget.Overwrite -> {
+                _events.send(ViewerEvent.Saved)
+                _events.send(ViewerEvent.Message("Kaydedildi"))
+                if (afterSave == AfterSave.StopEditing) _events.send(ViewerEvent.StopEditing)
+            }
+            SaveTarget.Copy -> {
+                _events.send(ViewerEvent.Message("Kopya kaydedildi: ${outcome.name}"))
+                // The open document stays unsaved; continue on the copy, which opens clean in view mode.
+                if (afterSave != AfterSave.Exit) _events.send(ViewerEvent.OpenCopy(outcome.uri))
+            }
+        }
+        if (afterSave == AfterSave.Exit) _events.send(ViewerEvent.Exit)
+    }
+
+    private fun failureText(target: SaveTarget, reason: String): String = when {
+        reason == "composition-active" -> "Yazım bitmeden kaydedilemedi, tekrar deneyin"
+        reason == "permission" -> "Bu dosyaya yazma izni yok; kopya olarak kaydedin"
+        target == SaveTarget.Overwrite -> "Kaydedilemedi; dosyanın orijinali korundu"
+        else -> "Kopya kaydedilemedi"
     }
 }
 

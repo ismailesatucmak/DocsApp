@@ -12,9 +12,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -24,51 +21,21 @@ import androidx.webkit.WebViewClientCompat
 import dev.docsapp.document.OpenedDocument
 
 private const val ASSET_HOST = "appassets.androidplatform.net"
-private const val VIEWER_ENTRY = "https://$ASSET_HOST/assets/viewer/index.html"
+private const val ASSET_ORIGIN = "https://$ASSET_HOST"
+private const val VIEWER_ENTRY = "$ASSET_ORIGIN/assets/viewer/index.html"
 private const val CONSOLE_TAG = "ViewerConsole"
 
 private fun Context.isDebuggable(): Boolean = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
-internal fun viewerUrl(document: OpenedDocument, darkTheme: Boolean, debug: Boolean): String =
+internal fun viewerUrl(document: OpenedDocument, darkTheme: Boolean, debug: Boolean, binaryBridge: Boolean): String =
     Uri.parse(VIEWER_ENTRY).buildUpon()
         .appendQueryParameter("type", document.extension)
         .appendQueryParameter("name", document.displayName)
         .appendQueryParameter("theme", if (darkTheme) "dark" else "light")
         .apply { if (debug) appendQueryParameter("debug", "1") }
+        .apply { if (binaryBridge) appendQueryParameter("binary", "1") }
         .build()
         .toString()
-
-/** Find-in-page progress; [active] is 1-based, 0 when there are no matches. */
-data class FindResult(val active: Int = 0, val total: Int = 0)
-
-/** Lets Compose controls drive the WebView (zoom, find) without holding the view in composition state. */
-class ViewerController {
-    internal var webView: WebView? = null
-        set(value) {
-            field = value
-            value?.setFindListener { activeOrdinal, matches, _ ->
-                findResult = FindResult(active = if (matches == 0) 0 else activeOrdinal + 1, total = matches)
-            }
-        }
-
-    var findResult by mutableStateOf(FindResult())
-        private set
-
-    fun zoomIn(): Boolean = webView?.zoomIn() ?: false
-    fun zoomOut(): Boolean = webView?.zoomOut() ?: false
-
-    /** Searches the rendered DOM text (DOCX, sheets, slides, text). PDF pages are canvases and have no DOM text. */
-    fun find(query: String) {
-        if (query.isBlank()) clearFind() else webView?.findAllAsync(query)
-    }
-
-    fun findNext(forward: Boolean) = webView?.findNext(forward)
-
-    fun clearFind() {
-        webView?.clearMatches()
-        findResult = FindResult()
-    }
-}
 
 /** Hosts the bundled offline viewer. Only the app's own asset origin is reachable; no network access. */
 @SuppressLint("SetJavaScriptEnabled")
@@ -127,8 +94,10 @@ fun DocumentWebView(
                     // Links inside documents must not navigate the viewer away.
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
                 }
-                loadUrl(viewerUrl(document, darkTheme, debug = context.isDebuggable()))
+                // The bridge must exist before the page loads so the viewer sees `docsappBridge` on start.
+                val bridge = installHostBridge(this, ASSET_ORIGIN, controller::onHostMessage)
                 controller.webView = this
+                loadUrl(viewerUrl(document, darkTheme, debug = context.isDebuggable(), binaryBridge = bridge.binary))
             }
         },
         onRelease = { webView ->

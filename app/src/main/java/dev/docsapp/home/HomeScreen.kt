@@ -78,10 +78,13 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        // Keep read access so the file can be reopened from recents later.
-        runCatching {
-            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }.onFailure { Log.w("HomeScreen", "Persistable permission not granted for $uri", it) }
+        // Keep access so the file can be reopened from recents later — with write access when the provider grants
+        // it (needed to save edits back), otherwise read-only (edits can still be saved as a copy).
+        val resolver = context.contentResolver
+        val readWrite = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        runCatching { resolver.takePersistableUriPermission(uri, readWrite) }
+            .recoverCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            .onFailure { Log.w("HomeScreen", "Persistable permission not granted for $uri", it) }
         onOpenDocument(uri)
     }
     val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {

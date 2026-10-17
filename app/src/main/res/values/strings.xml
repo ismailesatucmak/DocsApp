@@ -59,6 +59,18 @@
     <string name="action_cancel">Vazgeç</string>
     <string name="no_app_found">Bu dosyayı açabilecek bir uygulama bulunamadı.</string>
 
+    <string name="edit_start">Düzenle</string>
+    <string name="edit_done">Düzenlemeyi bitir</string>
+    <string name="edit_status_clean">Düzenleniyor</string>
+    <string name="edit_status_dirty">Kaydedilmemiş değişiklikler</string>
+    <string name="edit_status_saving">Kaydediliyor…</string>
+    <string name="edit_read_only">Bu dosyaya yazılamıyor</string>
+    <string name="action_save_copy">Kopya olarak kaydet</string>
+    <string name="action_save_copy_short">Kopya kaydet</string>
+    <string name="unsaved_title">Değişiklikler kaydedilmedi</string>
+    <string name="unsaved_body">Yaptığın değişiklikleri kaydetmek ister misin?</string>
+    <string name="unsaved_discard">Kaydetmeden çık</string>
+
     <string name="find_open">Belgede ara</string>
     <string name="find_hint">Belgede ara</string>
     <string name="find_close">Aramayı kapat</string>

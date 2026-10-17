@@ -1,6 +1,13 @@
 package dev.docsapp.viewer
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.rounded.Search
 import dev.docsapp.document.FileFamily
@@ -56,29 +63,72 @@ import dev.docsapp.ui.openWithOtherApp
 import dev.docsapp.ui.shareDocument
 
 @Composable
-fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = viewModel()) {
+fun ViewerScreen(onBack: () -> Unit, onOpenCopy: (Uri) -> Unit, viewModel: ViewerViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val edit by viewModel.edit.collectAsStateWithLifecycle()
     val document = (state as? ViewerState.Ready)?.document
     val controller = remember { ViewerController() }
+    val snackbar = remember { SnackbarHostState() }
     var finding by remember { mutableStateOf(false) }
+    var unsavedPrompt by remember { mutableStateOf<AfterSave?>(null) }
+
+    val save = { target: SaveTarget, after: AfterSave ->
+        if (viewModel.beginSave(target, after)) controller.requestSave()
+    }
+    LaunchedEffect(controller) {
+        controller.onDocumentBytes = viewModel::onDocumentBytes
+        controller.onSaveFailed = viewModel::onSaveFailed
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is ViewerEvent.Message -> snackbar.showSnackbar(event.text)
+                ViewerEvent.Saved -> controller.markSaved()
+                ViewerEvent.StopEditing -> controller.requestEditing(false)
+                is ViewerEvent.OpenCopy -> onOpenCopy(event.uri)
+                ViewerEvent.Exit -> onBack()
+            }
+        }
+    }
+
     BackHandler(enabled = finding) {
         controller.clearFind()
         finding = false
     }
+    // Leaving with unsaved edits asks first; without edits, back just ends editing.
+    BackHandler(enabled = controller.editing && !finding) {
+        if (controller.dirty) unsavedPrompt = AfterSave.Exit else controller.requestEditing(false)
+    }
 
     Scaffold(
         topBar = {
-            if (finding) {
-                FindBar(controller, onClose = { finding = false })
-            } else {
-                // PDF pages are canvases without DOM text, so find-in-page cannot see them yet.
-                val canFind = document != null && document.family != FileFamily.Pdf
-                ViewerTopBar(document = document, onBack = onBack, onFind = if (canFind) ({ finding = true }) else null)
+            when {
+                finding -> FindBar(controller, onClose = { finding = false })
+                controller.editing && document != null -> EditTopBar(
+                    name = document.displayName,
+                    dirty = controller.dirty,
+                    edit = edit,
+                    onDone = { if (controller.dirty) unsavedPrompt = AfterSave.StopEditing else controller.requestEditing(false) },
+                    onSave = { save(SaveTarget.Overwrite, AfterSave.Stay) },
+                    onSaveCopy = { save(SaveTarget.Copy, AfterSave.Stay) },
+                )
+                else -> {
+                    // PDF pages are canvases without DOM text, so find-in-page cannot see them yet.
+                    val canFind = document != null && document.family != FileFamily.Pdf
+                    ViewerTopBar(
+                        document = document,
+                        onBack = onBack,
+                        onFind = if (canFind) ({ finding = true }) else null,
+                        onEdit = if (edit.canEdit) ({ controller.requestEditing(true) }) else null,
+                    )
+                }
             }
         },
+        snackbarHost = { SnackbarHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        // imePadding keeps the editor's formatting toolbar and caret above the soft keyboard.
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             when (val current = state) {
                 ViewerState.Loading -> LinearProgressIndicator(Modifier.align(Alignment.TopCenter))
                 ViewerState.Failed -> MessageState(
@@ -94,18 +144,32 @@ fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = viewModel()) {
                         controller = controller,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    ZoomControls(
-                        onZoomOut = { controller.zoomOut() },
-                        onZoomIn = { controller.zoomIn() },
-                        // Sits above sheet tabs and the PDF page indicator.
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .navigationBarsPadding()
-                            .padding(end = 16.dp, bottom = 76.dp),
-                    )
+                    // While editing, the formatting toolbar owns the bottom edge; pinch zoom still works.
+                    if (!controller.editing) {
+                        ZoomControls(
+                            onZoomOut = { controller.zoomOut() },
+                            onZoomIn = { controller.zoomIn() },
+                            // Sits above sheet tabs and the PDF page indicator.
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .navigationBarsPadding()
+                                .padding(end = 16.dp, bottom = 76.dp),
+                        )
+                    }
                 }
             }
         }
+    }
+
+    unsavedPrompt?.let { after ->
+        val close = { unsavedPrompt = null }
+        UnsavedChangesDialog(
+            canOverwrite = edit.canOverwrite,
+            onSave = { close(); save(SaveTarget.Overwrite, after) },
+            onSaveCopy = { close(); save(SaveTarget.Copy, after) },
+            onDiscard = { close(); onBack() },
+            onDismiss = close,
+        )
     }
 }
 
@@ -134,7 +198,7 @@ private fun ZoomControls(onZoomOut: () -> Unit, onZoomIn: () -> Unit, modifier: 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ViewerTopBar(document: OpenedDocument?, onBack: () -> Unit, onFind: (() -> Unit)?) {
+private fun ViewerTopBar(document: OpenedDocument?, onBack: () -> Unit, onFind: (() -> Unit)?, onEdit: (() -> Unit)?) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
 
@@ -162,6 +226,11 @@ private fun ViewerTopBar(document: OpenedDocument?, onBack: () -> Unit, onFind: 
                 }
             },
             actions = {
+                if (onEdit != null) {
+                    IconButton(onClick = onEdit) {
+                        Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.edit_start))
+                    }
+                }
                 if (onFind != null) {
                     IconButton(onClick = onFind) {
                         Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.find_open))

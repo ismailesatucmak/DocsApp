@@ -153,6 +153,28 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
   - Koyu temada belge sayfası beyaz kalıyor (`colorMode` chrome=false ile sayfayı koyulaştırmıyor).
   - Sonra: DOCX/XLSX düzenleme + kaydetme.
 
+### Faz 4 sonuçları (2026-10-18) — Word düzenleme TAMAMLANDI (v0.5.0)
+- DOCX: görüntüleyicide "Düzenle" → docx-editor `mode="edit"` (yeniden yüklemeden), mobil araç çubuğu
+  (geri al/yinele, kalın/italik/altı çizili, madde/numaralı liste), klavyenin üstünde (`imePadding`).
+- Kaydetme: "Kaydet" (üzerine) + "Kopya olarak kaydet" (orijinalin klasörüne `ad (kopya).docx`, olmazsa İndirilenler);
+  kopya kaydedilince görüntüleyici kopyaya geçer. Yazma izni yoksa yalnızca "Kopya kaydet".
+- Üzerine kaydetme güvenliği: zip/`word/document.xml` kontrolü (web) → orijinal önbelleğe yedek → `"wt"` ile yaz →
+  geri okuyup boyut doğrula → hata olursa yedeği geri yükle.
+- Köprü: `WebViewCompat.addWebMessageListener` (yalnız asset origin), ArrayBuffer ile bayt aktarımı (base64 yedek).
+- "Kaydedilmemiş değişiklikler" uyarısı (geri / düzenlemeyi bitir): Kaydet · Kopya olarak kaydet · Kaydetmeden çık · Vazgeç.
+- Doğrulama:
+  - Düzenlemeden kaydet → 3 gerçek belge (biri 13 görselli) içerik birebir; MS Word (COM) ile açılıp paragraf/tablo/
+    görsel/sayfa sayıları orijinalle aynı.
+  - Emülatörde gerçek Gboard ile yazma (çok kelime, boşluk), kalın düğmesi klavyeyi kapatmıyor, cihazda kaydedilen
+    dosya Word'de açılıyor ve kalın biçim korunuyor.
+- Öğrenilenler:
+  - CDP `Input.imeSetComposition` simülasyonu docx-editor'da yanlış "her harf ayrı" sonucu veriyor; gerçek Gboard'da
+    sorun yok. IME'yi gerçek klavyeyle test et (AVD `hw.keyboard = no` → tam Gboard).
+  - Değişiklik olaylarında `source` (load/refresh/recovery) yalnız düzenleme dışı geçişlerde dolu → "kirli" takibinde
+    yalnızca `source === undefined` sayılır (font sonrası yeniden sayfalama yanlış alarm vermez).
+  - docx-editor sayfaları sanallaştırıyor → belge içi arama yalnız çizilmiş sayfaları görür.
+- Sonraki: Excel düzenleme (yalnız hücre değeri, kopya olarak kaydet).
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).
