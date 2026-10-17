@@ -107,7 +107,10 @@ class DocumentSaver(private val context: Context) {
             resolver.delete(uri, null, null)
             throw e
         }
-        return SaveOutcome.Saved(uri, name)
+        // Without all-files access other apps' files are invisible to the exists-check, and MediaStore then
+        // de-duplicates on its own ("… (1).docx"). Report the name it actually stored.
+        val stored = queryString(uri, MediaStore.MediaColumns.DISPLAY_NAME) ?: name
+        return SaveOutcome.Saved(uri, stored)
     }
 
     @Suppress("DEPRECATION") // Legacy storage path for Android 8–9.

@@ -8,6 +8,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.rounded.Search
 import dev.docsapp.document.FileFamily
@@ -79,10 +81,12 @@ fun ViewerScreen(onBack: () -> Unit, onOpenCopy: (Uri) -> Unit, viewModel: Viewe
         controller.onDocumentBytes = viewModel::onDocumentBytes
         controller.onSaveFailed = viewModel::onSaveFailed
     }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                is ViewerEvent.Message -> snackbar.showSnackbar(event.text)
+                // showSnackbar suspends until dismissed; it must not hold back the events queued after it.
+                is ViewerEvent.Message -> scope.launch { snackbar.showSnackbar(event.text) }
                 ViewerEvent.Saved -> controller.markSaved()
                 ViewerEvent.StopEditing -> controller.requestEditing(false)
                 is ViewerEvent.OpenCopy -> onOpenCopy(event.uri)

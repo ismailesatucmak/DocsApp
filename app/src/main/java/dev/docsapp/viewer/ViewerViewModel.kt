@@ -133,8 +133,8 @@ class ViewerViewModel(
         when (target) {
             SaveTarget.Overwrite -> {
                 _events.send(ViewerEvent.Saved)
-                _events.send(ViewerEvent.Message("Kaydedildi"))
                 if (afterSave == AfterSave.StopEditing) _events.send(ViewerEvent.StopEditing)
+                _events.send(ViewerEvent.Message("Kaydedildi"))
             }
             SaveTarget.Copy -> {
                 _events.send(ViewerEvent.Message("Kopya kaydedildi: ${outcome.name}"))
