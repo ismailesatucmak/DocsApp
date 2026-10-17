@@ -1,0 +1,23 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Web
+web/node_modules/
+web/dist/
+
+# Generated viewer bundle (rebuilt from web/ with `npm run build`)
+app/src/main/assets/viewer/
+
+# Exported sideload builds (gradlew exportApk)
+/*.apk
+
+# OS
+.DS_Store
+Thumbs.db

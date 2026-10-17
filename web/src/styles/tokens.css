@@ -1,0 +1,75 @@
+/* Mirrors docs/DESIGN.md — keep in sync with app/src/main/java/.../ui/theme/Color.kt */
+:root {
+  --bg: #f7f6f2;
+  --surface: #ffffff;
+  --surface-variant: #efede6;
+  --on-surface: #1c1b19;
+  --on-surface-variant: #5c5a55;
+  --outline: #dad7ce;
+  --primary: #0f766e;
+  --on-primary: #ffffff;
+  --error: #b42318;
+
+  --word: #2563eb;
+  --sheet: #16a34a;
+  --slides: #ea580c;
+  --pdf: #dc2626;
+  --text: #64748b;
+  --other: #7c3aed;
+
+  --radius-badge: 10px;
+  --radius-card: 16px;
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+:root[data-theme='dark'] {
+  --bg: #121311;
+  --surface: #1b1c1a;
+  --surface-variant: #262724;
+  --on-surface: #eceae4;
+  --on-surface-variant: #a8a59d;
+  --outline: #3a3b37;
+  --primary: #2dd4bf;
+  --on-primary: #042f2e;
+  --error: #f97066;
+
+  --word: #60a5fa;
+  --sheet: #4ade80;
+  --slides: #fb923c;
+  --pdf: #f87171;
+  --text: #94a3b8;
+  --other: #a78bfa;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--on-surface);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

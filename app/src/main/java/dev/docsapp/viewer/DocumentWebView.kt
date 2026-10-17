@@ -1,0 +1,98 @@
+package dev.docsapp.viewer
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.net.Uri
+import android.util.Log
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewClientCompat
+import dev.docsapp.document.OpenedDocument
+
+private const val ASSET_HOST = "appassets.androidplatform.net"
+private const val VIEWER_ENTRY = "https://$ASSET_HOST/assets/viewer/index.html"
+private const val CONSOLE_TAG = "ViewerConsole"
+
+private fun Context.isDebuggable(): Boolean = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+internal fun viewerUrl(document: OpenedDocument, darkTheme: Boolean, debug: Boolean): String =
+    Uri.parse(VIEWER_ENTRY).buildUpon()
+        .appendQueryParameter("type", document.extension)
+        .appendQueryParameter("name", document.displayName)
+        .appendQueryParameter("theme", if (darkTheme) "dark" else "light")
+        .apply { if (debug) appendQueryParameter("debug", "1") }
+        .build()
+        .toString()
+
+/** Hosts the bundled offline viewer. Only the app's own asset origin is reachable; no network access. */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun DocumentWebView(
+    document: OpenedDocument,
+    darkTheme: Boolean,
+    backgroundColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            val assetLoader = WebViewAssetLoader.Builder()
+                .setDomain(ASSET_HOST)
+                .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+                .addPathHandler(
+                    DocumentPathHandler.PREFIX,
+                    DocumentPathHandler(context.contentResolver, document.uri, document.mimeType),
+                )
+                .build()
+
+            WebView(context).apply {
+                setBackgroundColor(backgroundColor.toArgb())
+                settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = true
+                    allowFileAccess = false
+                    allowContentAccess = false
+                    // Documents are laid out at print size and scaled down to fit the screen; WebView's default
+                    // 8px minimum would inflate the scaled text and break the measured line layout.
+                    minimumFontSize = 1
+                    minimumLogicalFontSize = 1
+                    textZoom = 100
+                    setSupportZoom(true)
+                    builtInZoomControls = true
+                    displayZoomControls = false
+                }
+                if (context.isDebuggable()) {
+                    WebView.setWebContentsDebuggingEnabled(true)
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                            Log.d(CONSOLE_TAG, "${message.messageLevel()} ${message.message()} @${message.sourceId()}:${message.lineNumber()}")
+                            return true
+                        }
+                    }
+                }
+                webViewClient = object : WebViewClientCompat() {
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                        assetLoader.shouldInterceptRequest(request.url)
+
+                    // Links inside documents must not navigate the viewer away.
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+                }
+                loadUrl(viewerUrl(document, darkTheme, debug = context.isDebuggable()))
+            }
+        },
+        onRelease = { webView ->
+            webView.stopLoading()
+            webView.destroy()
+        },
+    )
+}

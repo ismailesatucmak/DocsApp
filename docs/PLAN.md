@@ -1,0 +1,126 @@
+# DocsApp — Araştırma ve Uygulama Planı
+
+> Kişisel kullanım için Android doküman görüntüleyici. v1: sadece görüntüleme. İleride: düzenleme.
+> Tarih: 2026-10-17
+
+---
+
+## 1. Piyasa Araştırması (özet)
+
+| Uygulama | Artı | Eksi |
+|---|---|---|
+| Microsoft 365 | En iyi format sadakati, düzenleme | Hesap, ağır, premium kilitleri |
+| Google Docs/Sheets/Drive | Ücretsiz, ortak çalışma | Her tür için ayrı uygulama, bulut odaklı |
+| WPS Office | Hepsi bir arada, PDF araçları | Free sürüm reklamlı, PDF/OCR ücretli |
+| OfficeSuite | Geniş format desteği | Reklamlı free sürüm |
+| Polaris Office | MS uyumluluğu | Reklam yoğun, abonelik |
+| "All Document Reader" klonları | Basit, offline, tüm dosyaları listeler | Reklam, zayıf render, sadece görüntüleme |
+| LibreOffice Viewer (açık kaynak) | Yüksek sadakat, MPL | ~100MB+, düzenleme deneysel |
+
+**Ortak özellikler:** çoklu format, cihazdaki tüm dokümanları tarama, son açılanlar / favoriler / arama,
+zoom + sayfa gezinme + doküman içi arama, paylaş / yeniden adlandır / sil, "Birlikte aç" desteği, offline.
+
+**Bizim farkımız:** reklamsız, hafif, tamamen offline, hesap yok, hızlı açılış; düzenlemeye hazır altyapı.
+
+---
+
+## 2. Mimari Kararlar
+
+### D1 — Kabuk: Kotlin + Jetpack Compose (native)
+- Neden: düzenleme gelecekte eklenecek; dosya erişimi (SAF, MediaStore, intent), performans ve APK boyutu
+  için native en iyisi. Render motoru WebView'da olduğu için ileride iOS istenirse web katmanı aynen taşınır.
+- Reddedilen: Flutter / React Native (Office render yine WebView'a düşüyor; ekstra katman, fayda yok).
+
+### D2 — Render motoru: WebView + yerel paketlenmiş web bundle
+- Web tarafı ayrı bir **Vite + React + TypeScript** projesi (`web/`), build çıktısı `app/src/main/assets/viewer/`.
+- Yükleme: `WebViewAssetLoader` → `https://appassets.androidplatform.net/viewer/` (file:// YOK).
+- Dosya baytları: özel `PathHandler` (`/doc/current`) → ContentResolver URI'den **stream**. JS tarafı `fetch('/doc/current')`.
+  base64 + evaluateJavascript YOK (büyük dosyada OOM).
+- Gelecekte kaydetme: aynı handler'a düzenlenmiş baytların POST edilmesi / JS köprüsü.
+- Her format için renderer **lazy-load** edilir (PDF açınca DOCX motoru yüklenmez).
+- İnternet izni yok; WebView'da ağ erişimi kapalı → tamamen offline.
+
+### D3 — Format → Kütüphane eşlemesi (Context7 ile doğrulandı)
+
+| Format | Kütüphane | Lisans | Düzenleme yolu |
+|---|---|---|---|
+| DOCX | `@docx-editor.dev/react` + `core` (`mode="view"`) | Apache 2.0 | Aynı bileşen `mode="edit"` + `save()` → ArrayBuffer |
+| XLSX | **ExcelJS** (stil, birleşik hücre, font/dolgu/kenarlık okur) → kendi HTML tablo render'ımız | MIT | `writeBuffer()` stilleri koruyarak yazar |
+| XLS, ODS, CSV | SheetJS CE (CDN tarball `xlsx-0.20.3`; npm `xlsx` eski) | Apache 2.0 | Sınırlı (CE stil desteklemez) |
+| PPTX | `pptx-preview` | **Faz 0'da doğrulanacak** | v1+ sadece görüntüleme |
+| PDF | `pdfjs-dist` (canvas + text layer) | Apache 2.0 | — (tek motor → tüm formatlarda aynı arama UI) |
+| TXT, MD, JSON, XML, kod | Basit metin görüntüleyici | — | Kolay |
+| **DOC, PPT (eski ikili)** | **v1'de desteklenmez** → net mesaj + "Başka uygulamada aç" | — | İleride değerlendirilir |
+
+Not: SheetJS CE `sheet_to_html` stilleri kaybeder; bu yüzden XLSX için ExcelJS seçildi.
+Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülecek. Kötü çıkarsa yedek: `docx-preview`
+(henüz doğrulanmadı).
+
+### D4 — Android tarafı
+- `minSdk 26`, `targetSdk 36`, Kotlin, Compose Material 3, Navigation Compose.
+- Dosya erişimi: kişisel kullanım → `MANAGE_EXTERNAL_STORAGE` (tüm dokümanları tarama ekranı için).
+  Ek olarak SAF `OpenDocument` seçici.
+- `ACTION_VIEW` + `ACTION_SEND` intent filtreleri (MIME türleri) → "Birlikte aç" / "Paylaş" ile açılır.
+- Son açılanlar / favoriler: Room.
+- Mimari: tek modül, feature bazlı paketler (`browser/`, `viewer/`, `data/`), ViewModel + StateFlow.
+
+---
+
+## 3. v1 Özellik Listesi (MVP)
+1. "Birlikte aç" ile gelen dosyayı açma
+2. Format renderer'ları: DOCX, XLSX/XLS/CSV/ODS, PPTX, PDF, TXT ailesi
+3. Cihazdaki tüm dokümanları tarama, tür sekmeleri (Tümü / Word / Excel / PowerPoint / PDF / Metin)
+4. Son açılanlar + favoriler
+5. Dosya adına göre arama, sıralama (ad / tarih / boyut)
+6. Doküman içi metin arama, zoom, sayfa/sayfa (sheet) geçişi
+7. Paylaş, yeniden adlandır, sil, "başka uygulamada aç"
+8. Açık / koyu tema
+9. Desteklenmeyen / bozuk dosyada anlaşılır hata ekranı
+
+## 4. Fazlar
+
+| Faz | İçerik | Bitti sayılır |
+|---|---|---|
+| **0 — Kurulum + dikey dilim** | Gradle projesi, JAVA_HOME (Android Studio jbr), local.properties; `web/` Vite projesi; AssetLoader + stream handler; **bir DOCX'i "Birlikte aç" ile gerçek telefonda açma**. docx-editor boyutu ve pptx-preview lisansı ölçülür. | Telefonda DOCX doğru görünüyor |
+| **1 — Tüm renderer'lar** | XLSX (ExcelJS), XLS/CSV/ODS (SheetJS), PPTX, PDF (pdf.js), metin; desteklenmeyen format ekranı | Örnek dosya seti telefonda açılıyor |
+| **2 — Dosya yöneticisi** | İzin akışı, tarama, sekmeler, son açılanlar, favoriler, arama/sıralama, dosya işlemleri | Ana ekrandan her dosya açılabiliyor |
+| **3 — Cilalama** | Doküman içi arama, zoom, tema, hata durumları, performans (büyük dosyalar) | Günlük kullanıma hazır |
+| **Sonra** | DOCX/XLSX düzenleme + kaydetme, PDF→ dönüştürme, DOC/PPT desteği | — |
+
+### Faz 0 sonuçları (2026-10-17) — TAMAMLANDI
+- "Birlikte aç" → AssetLoader → `/doc/current` stream → docx-editor zinciri emülatörde çalışıyor (açık + koyu tema).
+- Ortam: AGP 8.13.0, Gradle 8.14.3 (wrapper), Kotlin 2.2.20, Compose BOM 2025.10.00, compileSdk 36, JDK = Android Studio jbr.
+- docx-editor: DOCX chunk ~4 MB (1.2 MB gzip) + Carlito/Liberation metrik fontları (~7 MB, yalnızca belgenin
+  kullandığı aileler yüklenir). APK içinde, lazy-load; kabul edilebilir.
+- Öğrenilenler:
+  - `@docx-editor.dev/fonts` (`packagedFonts()` + `useFonts`) **zorunlu**; yoksa satırlar üst üste biner.
+  - WebView `minimumFontSize`/`minimumLogicalFontSize` = 1 **zorunlu**; varsayılan 8px, ekrana sığdırılmış
+    küçük metni büyütüp düzeni bozar.
+  - SheetJS npm `xlsx` paketi eski → CDN tarball kullanılacak. pptx-preview lisansı ISC (uygun).
+- Ölçüm (emülatör, 10 KB DOCX): release aktivite açılışı 0.9–1.6 s (kurulum sonrası ilk açılış 2.9 s);
+  sayfa içi bundle → ilk sayfa çizimi 1.9–3.0 s (debug). Release APK 6.8 MB.
+- Yükleme iskeleti renderer `onReady` + ilk `.docx-page` çizilene kadar üstte kalır (20 s güvenlik zaman aşımı).
+- Viewer bundle Gradle `buildViewer` görevi ile `preBuild` öncesi otomatik derlenir.
+- Açık konular:
+  - (Faz 3) Telefonda sayfa genişliğine sığdırılan metin küçük; pinch-zoom / "metne sığdır" modu gerekecek.
+  - Koyu temada belge sayfası beyaz kalıyor; `colorMode="dark"` `chrome={false}` ile sayfayı koyulaştırmıyor
+    gibi — kasıtlı mı, ayar mı eksik, henüz doğrulanmadı.
+
+## 5. Test Stratejisi
+- Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
+- Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).
+- **Emülatör** (`Medium_Phone_API_35`): `adb install` + `samples/` dosyalarını `adb push` ile yükleme,
+  "Birlikte aç" intent'i ile açma, açık/koyu tema ekran görüntüsü. Gerçek cihaz gerekmiyor.
+
+## 7. Arayüz
+- Tasarım sistemi: [DESIGN.md](DESIGN.md) (ui-ux-pro-max ile üretildi).
+- Her ekran sonrası UI skill'leri ile denetim: `ui-ux-pro-max` (kurallar), `impeccable` (cilalama/denetim),
+  web renderer'lar için `frontend-design`.
+
+## 6. Riskler
+| Risk | Önlem |
+|---|---|
+| docx-editor büyük / mobilde hantal | Faz 0'da ölç; yedek renderer |
+| Çok büyük XLSX → WebView bellek | Satır sanallaştırma, sayfalı render |
+| pptx-preview kalitesi/lisansı | Faz 0'da kontrol; gerekirse alternatif |
+| Eski DOC/PPT dosyaları | v1'de net mesaj + harici uygulamaya yönlendirme |

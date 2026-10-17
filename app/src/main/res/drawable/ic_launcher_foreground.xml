@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folded paper sheet with three text lines, centered in the 66dp adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#F7F6F2"
+        android:pathData="M38,30h22l14,14v30a4,4 0,0 1,-4 4H38a4,4 0,0 1,-4 -4V34a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#B7E4DE"
+        android:pathData="M60,30v10a4,4 0,0 0,4 4h10z" />
+    <path
+        android:fillColor="#0F766E"
+        android:pathData="M42,52h24a2,2 0,0 1,0 4H42a2,2 0,0 1,0 -4zM42,60h24a2,2 0,0 1,0 4H42a2,2 0,0 1,0 -4zM42,68h14a2,2 0,0 1,0 4H42a2,2 0,0 1,0 -4z" />
+</vector>

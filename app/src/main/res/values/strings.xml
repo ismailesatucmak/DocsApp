@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DocsApp</string>
+
+    <string name="home_title">Belgeler</string>
+    <string name="home_card_title">Bir belge aç</string>
+    <string name="home_card_body">Word, Excel, PowerPoint, PDF ve metin dosyalarını internet olmadan, reklamsız görüntüle.</string>
+    <string name="home_recents_title">Son açılanlar</string>
+    <string name="home_recents_empty">Açtığın belgeler burada listelenecek.</string>
+
+    <string name="action_open_file">Dosya aç</string>
+    <string name="action_choose_file">Dosya seç</string>
+    <string name="action_back">Geri</string>
+    <string name="action_share">Paylaş</string>
+    <string name="action_more">Diğer seçenekler</string>
+    <string name="action_open_with">Başka uygulamada aç</string>
+    <string name="no_app_found">Bu dosyayı açabilecek bir uygulama bulunamadı.</string>
+
+    <string name="viewer_error_title">Dosya açılamadı</string>
+    <string name="viewer_error_message">Dosya taşınmış, silinmiş ya da okuma izni kaldırılmış olabilir.</string>
+</resources>
