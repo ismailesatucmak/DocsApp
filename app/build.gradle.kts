@@ -68,13 +68,17 @@ val buildViewer by tasks.registering(Exec::class) {
 tasks.named("preBuild") { dependsOn(buildViewer) }
 
 // `gradlew exportApk` → builds the release APK and copies it to the project root for sideloading.
-val exportApk by tasks.registering(Copy::class) {
+// A plain copy in doLast: declaring the repo root as a task output would overlap every other task's outputs.
+val exportApk by tasks.registering {
     group = "distribution"
     description = "Builds the release APK and copies it to the repository root."
     dependsOn("assembleRelease")
-    from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
-    into(rootProject.layout.projectDirectory)
-    rename { "DocsApp-v${android.defaultConfig.versionName}.apk" }
+    val source = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
+    val target = rootProject.layout.projectDirectory.file("DocsApp-v${android.defaultConfig.versionName}.apk")
+    doLast {
+        source.get().asFile.copyTo(target.asFile, overwrite = true)
+        logger.lifecycle("APK exported: ${target.asFile.name}")
+    }
 }
 
 dependencies {
