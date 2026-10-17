@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as pdfjs from 'pdfjs-dist'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -20,10 +20,15 @@ interface PageSize {
   height: number
 }
 
-function PdfPage({ pdf, index, width, onRendered }: {
+/**
+ * Pages far from the viewport use the first page's size as a placeholder; the real size is read only when the
+ * page comes near the screen, so a 300-page PDF does not issue 300 worker requests up front.
+ */
+function PdfPage({ pdf, index, width, placeholder, onRendered }: {
   pdf: PDFDocumentProxy
   index: number
   width: number
+  placeholder: PageSize
   onRendered: (index: number) => void
 }) {
   const holderRef = useRef<HTMLDivElement>(null)
@@ -32,6 +37,7 @@ function PdfPage({ pdf, index, width, onRendered }: {
   const [visible, setVisible] = useState(index < 2)
 
   useEffect(() => {
+    if (!visible) return
     let cancelled = false
     pdf.getPage(index + 1).then((page) => {
       if (cancelled) return
@@ -41,7 +47,7 @@ function PdfPage({ pdf, index, width, onRendered }: {
     return () => {
       cancelled = true
     }
-  }, [pdf, index])
+  }, [pdf, index, visible])
 
   useEffect(() => {
     const holder = holderRef.current
@@ -75,7 +81,8 @@ function PdfPage({ pdf, index, width, onRendered }: {
     }
   }, [pdf, index, visible, size, width, onRendered])
 
-  const height = size ? Math.round((width * size.height) / size.width) : Math.round(width * 1.414)
+  const shown = size ?? placeholder
+  const height = Math.round((width * shown.height) / shown.width)
   return (
     <div ref={holderRef} className="pdf__page" style={{ width, height }} data-page={index + 1}>
       {visible && <canvas ref={canvasRef} aria-label={`Sayfa ${index + 1}`} />}
@@ -84,7 +91,8 @@ function PdfPage({ pdf, index, width, onRendered }: {
 }
 
 export default function PdfRenderer({ bytes, onReady }: RendererProps) {
-  const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
+  const [loaded, setLoaded] = useState<{ pdf: PDFDocumentProxy; placeholder: PageSize } | null>(null)
+  const pdf = loaded?.pdf ?? null
   const [failed, setFailed] = useState(false)
   const [current, setCurrent] = useState(1)
   const [width, setWidth] = useState(() => Math.max(200, window.innerWidth - SIDE_PADDING_PX * 2))
@@ -102,9 +110,10 @@ export default function PdfRenderer({ bytes, onReady }: RendererProps) {
       wasmUrl: assetUrl('wasm/'),
     })
     task.promise
-      .then((doc) => {
+      .then(async (doc) => {
         mark(`pdf loaded (${doc.numPages} pages)`)
-        if (!cancelled) setPdf(doc)
+        const first = (await doc.getPage(1)).getViewport({ scale: 1 })
+        if (!cancelled) setLoaded({ pdf: doc, placeholder: { width: first.width, height: first.height } })
       })
       // A destroyed (cancelled) task also rejects; only real failures should show the error state.
       .catch(() => !cancelled && setFailed(true))
@@ -139,24 +148,35 @@ export default function PdfRenderer({ bytes, onReady }: RendererProps) {
     return () => observer.disconnect()
   }, [pdf])
 
-  const handleRendered = (index: number) => {
-    if (index === 0 && !readyRef.current) {
-      readyRef.current = true
-      mark('pdf first page painted')
-      onReady()
-    }
-  }
+  // Stable identity: pages re-render their canvas when this changes, and the page indicator updates on scroll.
+  const handleRendered = useCallback(
+    (index: number) => {
+      if (index === 0 && !readyRef.current) {
+        readyRef.current = true
+        mark('pdf first page painted')
+        onReady()
+      }
+    },
+    [onReady],
+  )
 
   if (failed) {
     return <StatusView kind="error" title="PDF açılamadı" message="Dosya bozuk ya da parola korumalı olabilir." />
   }
-  if (!pdf) return null
+  if (!loaded || !pdf) return null
 
   return (
     <div className="renderer pdf">
       <div className="pdf__scroller" ref={scrollerRef} style={{ gap: PAGE_GAP_PX }}>
         {Array.from({ length: pdf.numPages }, (_, i) => (
-          <PdfPage key={i} pdf={pdf} index={i} width={width} onRendered={handleRendered} />
+          <PdfPage
+            key={i}
+            pdf={pdf}
+            index={i}
+            width={width}
+            placeholder={loaded.placeholder}
+            onRendered={handleRendered}
+          />
         ))}
       </div>
       <div className="pdf__indicator" aria-live="polite">

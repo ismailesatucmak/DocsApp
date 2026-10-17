@@ -17,6 +17,9 @@ data class DocumentItem(
 ) {
     val extension: String = resolveExtension(name, mimeType = null)
     val family: FileFamily = FileFamily.fromExtension(extension)
+
+    /** Folded once per item so typing in search does not re-fold the whole library on every keystroke. */
+    internal val searchKey: String = foldForSearch(name)
 }
 
 enum class SortOrder { Recent, Name, Size }
@@ -37,7 +40,7 @@ fun List<DocumentItem>.query(query: DocumentQuery): List<DocumentItem> {
     val needle = foldForSearch(query.text.trim())
     val filtered = filter { item ->
         (query.family == null || item.family == query.family) &&
-            (needle.isEmpty() || foldForSearch(item.name).contains(needle))
+            (needle.isEmpty() || item.searchKey.contains(needle))
     }
     return when (query.sort) {
         SortOrder.Recent -> filtered.sortedByDescending { it.modifiedMillis }

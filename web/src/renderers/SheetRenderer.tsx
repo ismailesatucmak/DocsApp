@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { StatusView } from '../components/StatusView'
 import { MAX_COLS, MAX_ROWS, type SheetCell, type SheetModel } from '../sheet/sheetModel'
 import { parseWorkbook } from '../sheet/parseWorkbook'
@@ -6,7 +6,11 @@ import { mark } from '../timing'
 import type { RendererProps } from './types'
 import './sheet.css'
 
-type ParseState = { status: 'parsing' } | { status: 'ready'; sheets: SheetModel[] } | { status: 'error' }
+const INITIAL_ROWS = 200
+const ROW_BATCH = 300
+const PRELOAD_MARGIN = '0px 0px 800px 0px'
+
+type ParseState ={ status: 'parsing' } | { status: 'ready'; sheets: SheetModel[] } | { status: 'error' }
 
 function columnLabel(index: number): string {
   let label = ''
@@ -32,7 +36,36 @@ function cellStyle(cell: SheetCell): CSSProperties | undefined {
   }
 }
 
+/** Rows are added in batches as the user scrolls: 2000 styled rows at once cost seconds on a phone. */
+function useProgressiveRows(total: number) {
+  const [shown, setShown] = useState(() => Math.min(total, INITIAL_ROWS))
+  const sentinelRef = useRef<HTMLTableRowElement>(null)
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current
+    if (!sentinel || shown >= total) return
+    const observer = new IntersectionObserver(
+      (entries) => entries.some((e) => e.isIntersecting) && setShown((n) => Math.min(total, n + ROW_BATCH)),
+      { rootMargin: PRELOAD_MARGIN },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [shown, total])
+
+  return { shownRows: shown, sentinelRef }
+}
+
+export function truncationNotice(sheet: Pick<SheetModel, 'rowsTruncated' | 'colsTruncated'>): string | null {
+  const rows = `ilk ${MAX_ROWS.toLocaleString('tr-TR')} satır`
+  const cols = `ilk ${MAX_COLS} sütun`
+  if (sheet.rowsTruncated && sheet.colsTruncated) return `Büyük tablo: ${rows} ve ${cols} gösteriliyor.`
+  if (sheet.rowsTruncated) return `Büyük tablo: ${rows} gösteriliyor.`
+  if (sheet.colsTruncated) return `Geniş tablo: ${cols} gösteriliyor.`
+  return null
+}
+
 function SheetTable({ sheet }: { sheet: SheetModel }) {
+  const { shownRows, sentinelRef } = useProgressiveRows(sheet.rows.length)
   if (sheet.rows.length === 0) {
     return <p className="sheet__empty">Bu sayfa boş.</p>
   }
@@ -55,7 +88,7 @@ function SheetTable({ sheet }: { sheet: SheetModel }) {
         </tr>
       </thead>
       <tbody>
-        {sheet.rows.map((row, r) => (
+        {sheet.rows.slice(0, shownRows).map((row, r) => (
           <tr key={r}>
             <th scope="row">{r + 1}</th>
             {row.map((cell, c) =>
@@ -67,6 +100,11 @@ function SheetTable({ sheet }: { sheet: SheetModel }) {
             )}
           </tr>
         ))}
+        {shownRows < sheet.rows.length && (
+          <tr ref={sentinelRef} aria-hidden="true">
+            <td colSpan={sheet.colWidths.length + 1} className="sheet__more" />
+          </tr>
+        )}
       </tbody>
     </table>
   )
@@ -100,11 +138,12 @@ export default function SheetRenderer({ bytes, ext, onReady }: RendererProps) {
   }
 
   const sheet = state.sheets[Math.min(active, state.sheets.length - 1)]
+  const notice = truncationNotice(sheet)
   return (
     <div className="renderer sheet">
-      {sheet.truncated && (
+      {notice && (
         <p className="sheet__notice" role="note">
-          Büyük tablo: ilk {MAX_ROWS.toLocaleString('tr-TR')} satır ve {MAX_COLS} sütun gösteriliyor.
+          {notice}
         </p>
       )}
       <div className="sheet__scroller">

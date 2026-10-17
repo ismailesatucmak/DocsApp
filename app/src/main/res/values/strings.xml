@@ -59,6 +59,15 @@
     <string name="action_cancel">Vazgeç</string>
     <string name="no_app_found">Bu dosyayı açabilecek bir uygulama bulunamadı.</string>
 
+    <string name="find_open">Belgede ara</string>
+    <string name="find_hint">Belgede ara</string>
+    <string name="find_close">Aramayı kapat</string>
+    <string name="find_none">Yok</string>
+    <string name="find_previous">Önceki eşleşme</string>
+    <string name="find_next">Sonraki eşleşme</string>
+    <string name="zoom_in">Yakınlaştır</string>
+    <string name="zoom_out">Uzaklaştır</string>
+
     <string name="viewer_error_title">Dosya açılamadı</string>
     <string name="viewer_error_message">Dosya taşınmış, silinmiş ya da okuma izni kaldırılmış olabilir.</string>
 </resources>

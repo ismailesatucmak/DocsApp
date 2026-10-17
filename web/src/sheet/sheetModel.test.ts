@@ -92,7 +92,8 @@ describe('fromExcelJs', () => {
     })
     const [sheet] = fromExcelJs(wb)
     expect(sheet.rows).toHaveLength(MAX_ROWS)
-    expect(sheet.truncated).toBe(true)
+    expect(sheet.rowsTruncated).toBe(true)
+    expect(sheet.colsTruncated).toBe(false)
   })
 })
 

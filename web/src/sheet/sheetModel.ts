@@ -36,7 +36,8 @@ export interface SheetModel {
   name: string
   rows: SheetCell[][]
   colWidths: number[]
-  truncated: boolean
+  rowsTruncated: boolean
+  colsTruncated: boolean
 }
 
 // Default Office 2013+ theme: lt1, dk1, lt2, dk2, accent1..6, hyperlink, followed hyperlink.
@@ -181,7 +182,8 @@ export function fromExcelJs(workbook: ExcelJS.Workbook): SheetModel[] {
         name: ws.name,
         rows: applyMerges(rows, merges),
         colWidths,
-        truncated: totalRows > MAX_ROWS || ws.columnCount > MAX_COLS,
+        rowsTruncated: totalRows > MAX_ROWS,
+        colsTruncated: ws.columnCount > MAX_COLS,
       }
     })
 }
@@ -190,7 +192,7 @@ export function fromSheetJs(workbook: XLSX.WorkBook): SheetModel[] {
   return workbook.SheetNames.map((name) => {
     const ws = workbook.Sheets[name]
     const ref = ws['!ref']
-    if (!ref) return { name, rows: [], colWidths: [], truncated: false }
+    if (!ref) return { name, rows: [], colWidths: [], rowsTruncated: false, colsTruncated: false }
     const range = XLSX.utils.decode_range(ref)
     const totalRows = range.e.r - range.s.r + 1
     const totalCols = range.e.c - range.s.c + 1
@@ -217,7 +219,8 @@ export function fromSheetJs(workbook: XLSX.WorkBook): SheetModel[] {
       name,
       rows: applyMerges(rows, merges),
       colWidths,
-      truncated: totalRows > MAX_ROWS || totalCols > MAX_COLS,
+      rowsTruncated: totalRows > MAX_ROWS,
+      colsTruncated: totalCols > MAX_COLS,
     }
   })
 }

@@ -134,6 +134,25 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
   - Aynı dosya iki farklı URI ile (MediaStore vs. sistem seçici) açılırsa iki ayrı "son" kaydı oluşur; yeniden
     adlandırma yalnızca MediaStore URI'sini günceller. Bilinen sınırlama.
 
+### Faz 3 sonuçları (2026-10-17) — TAMAMLANDI (v0.4.0)
+- Yakınlaştırma: görüntüleyicide −/+ kontrolü (WebView sayfa yakınlaştırması; parmakla yakınlaştırma da aynı yol).
+- Belge içi arama: WebView `findAllAsync` — DOCX/Excel/PowerPoint/metin; "n/N" sayacı, önceki/sonraki.
+  PDF'te yok (sayfalar canvas) → arama düğmesi PDF'te gizli.
+- Performans (debug, emülatör; gerçek dosyalar `samples/local/`, git dışı):
+  | Dosya | Önce | Sonra |
+  |---|---|---|
+  | XLSX 20 bin satır | 9,2 s (DOM 5,2 s) | 5,6 s (DOM 0,7 s; 200 satır + kaydırdıkça 300'er) |
+  | PDF 21,6 MB / 21 sayfa | 6,6 s | sayfa boyutu yalnız ekrana yaklaşınca; kaydırmada yeniden çizim yok |
+  | DOCX 5,9 MB | 7,0 s | 7,0 s (docx-editor ayrıştırması; değiştirilmedi) |
+- "Birlikte aç" ile gelen geçici URI'ler artık son açılanlara yazılmıyor; okunamayan kayıt otomatik düşüyor.
+- Gerçek izin akışı (Ayarlar → anahtar → geri) uygulamayı yeniden başlatmadan listeyi dolduruyor.
+- Açık konular / sonraki adımlar:
+  - PDF metin katmanı (pdf.js TextLayer) → PDF'te arama ve metin seçimi.
+  - 22 MB PDF'i okumak 3 s sürüyor (tek parça stream); aralıklı (Range) okuma ile ilk sayfa hızlanabilir.
+  - docx-editor sayfaları sanallaştırıyorsa arama yalnızca çizilmiş sayfaları görür — doğrulanmadı.
+  - Koyu temada belge sayfası beyaz kalıyor (`colorMode` chrome=false ile sayfayı koyulaştırmıyor).
+  - Sonra: DOCX/XLSX düzenleme + kaydetme.
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).
