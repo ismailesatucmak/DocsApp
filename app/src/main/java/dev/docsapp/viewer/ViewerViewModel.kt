@@ -2,6 +2,8 @@ package dev.docsapp.viewer
 
 import android.app.Application
 import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -32,10 +34,17 @@ class ViewerViewModel(
     val state: StateFlow<ViewerState> = _state.asStateFlow()
 
     init {
+        val started = SystemClock.elapsedRealtime()
+        Log.d(TAG, "describe start $uri")
         viewModelScope.launch {
             val resolver = getApplication<Application>().contentResolver
             val document = withContext(Dispatchers.IO) { runCatching { resolver.describe(uri) }.getOrNull() }
+            Log.d(TAG, "describe done in ${SystemClock.elapsedRealtime() - started}ms -> ${document?.extension}")
             _state.value = document?.let { ViewerState.Ready(it) } ?: ViewerState.Failed
         }
+    }
+
+    private companion object {
+        const val TAG = "ViewerViewModel"
     }
 }

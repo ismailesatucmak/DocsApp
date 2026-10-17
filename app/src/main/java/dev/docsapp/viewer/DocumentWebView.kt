@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.util.Log
+import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -56,6 +57,9 @@ fun DocumentWebView(
                 .build()
 
             WebView(context).apply {
+                // AndroidView defaults to WRAP_CONTENT, which makes WebView size its viewport from the content:
+                // html/body resolve to 0px tall and every height:100% scroll container collapses.
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 setBackgroundColor(backgroundColor.toArgb())
                 settings.apply {
                     javaScriptEnabled = true

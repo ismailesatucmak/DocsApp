@@ -1,0 +1,4 @@
+Toplantı notları
+
+- Çeyrek raporu gözden geçirildi.
+- Ğ, Ü, Ş, İ, Ö, Ç karakterleri doğru görünmeli.

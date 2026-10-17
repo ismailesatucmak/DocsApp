@@ -1,0 +1,125 @@
+.sheet {
+  --grid: color-mix(in srgb, var(--on-surface) 12%, transparent);
+  --header-bg: var(--surface-variant);
+  --cell-bg: var(--surface);
+  background: var(--bg);
+}
+
+.sheet__notice {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--on-surface-variant);
+  background: color-mix(in srgb, var(--sheet) 10%, var(--bg));
+  border-bottom: 1px solid var(--outline);
+}
+
+.sheet__scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sheet__table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  width: max-content;
+  font-family: Calibri, Carlito, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  background: var(--cell-bg);
+}
+
+.sheet__index-col {
+  width: 44px;
+}
+
+.sheet__table td {
+  padding: 3px 6px;
+  border-right: 1px solid var(--grid);
+  border-bottom: 1px solid var(--grid);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  vertical-align: bottom;
+  color: var(--on-surface);
+}
+
+.sheet__table th {
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+  background: var(--header-bg);
+  border-right: 1px solid var(--grid);
+  border-bottom: 1px solid var(--grid);
+  padding: 2px 4px;
+}
+
+/* Column letters stick to the top, row numbers to the left; the corner sits above both. */
+.sheet__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 24px;
+}
+
+.sheet__table tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: center;
+}
+
+.sheet__table .sheet__corner {
+  left: 0;
+  z-index: 3;
+}
+
+.sheet__empty {
+  margin: 48px 20px;
+  text-align: center;
+  color: var(--on-surface-variant);
+}
+
+.sheet__tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  overflow-x: auto;
+  background: var(--bg);
+  border-top: 1px solid var(--outline);
+  scrollbar-width: none;
+}
+
+.sheet__tab {
+  flex: none;
+  min-height: 36px;
+  max-width: 180px;
+  padding: 0 14px;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--on-surface-variant);
+  font: 600 13px/1 var(--font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease);
+}
+
+.sheet__tab[aria-current='page'] {
+  background: color-mix(in srgb, var(--sheet) 14%, transparent);
+  border-color: transparent;
+  color: var(--sheet);
+}
+
+.sheet__tab:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

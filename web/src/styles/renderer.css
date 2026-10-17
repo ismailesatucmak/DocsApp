@@ -16,7 +16,7 @@
   flex-direction: column;
 }
 
-.renderer > * {
+.renderer--docx > * {
   flex: 1;
   min-height: 0;
 }

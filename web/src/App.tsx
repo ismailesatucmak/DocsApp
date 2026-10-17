@@ -12,6 +12,10 @@ const READY_TIMEOUT_MS = 20_000
 // Each renderer is its own chunk so opening one format never downloads another engine.
 const RENDERERS: Partial<Record<LoadedRenderer, React.LazyExoticComponent<ComponentType<RendererProps>>>> = {
   docx: lazy(() => import('./renderers/DocxRenderer')),
+  sheet: lazy(() => import('./renderers/SheetRenderer')),
+  pdf: lazy(() => import('./renderers/PdfRenderer')),
+  pptx: lazy(() => import('./renderers/PptxRenderer')),
+  text: lazy(() => import('./renderers/TextRenderer')),
 }
 
 type LoadState =
@@ -100,7 +104,13 @@ export function App({ params }: { params: ViewerParams }) {
     <RenderBoundary>
       <div className="stage">
         <Suspense fallback={null}>
-          <Renderer bytes={state.bytes} theme={params.theme} name={params.name} onReady={markPainted} />
+          <Renderer
+            bytes={state.bytes}
+            theme={params.theme}
+            name={params.name}
+            ext={params.ext}
+            onReady={markPainted}
+          />
         </Suspense>
         {/* The renderer lays out underneath; the skeleton stays on top until the first page is painted. */}
         {!painted && <div className="stage__overlay">{loading}</div>}

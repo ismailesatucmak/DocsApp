@@ -1,0 +1,44 @@
+.pdf {
+  position: relative;
+  background: var(--bg);
+}
+
+.pdf__scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 12px 72px;
+  overscroll-behavior: contain;
+}
+
+.pdf__page {
+  flex: none;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--outline);
+  overflow: hidden;
+}
+
+.pdf__page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pdf__indicator {
+  position: absolute;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  font: 600 13px/18px var(--font);
+  font-variant-numeric: tabular-nums;
+  color: var(--surface);
+  background: color-mix(in srgb, var(--on-surface) 82%, transparent);
+  pointer-events: none;
+}

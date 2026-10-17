@@ -106,6 +106,21 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
   - Koyu temada belge sayfası beyaz kalıyor; `colorMode="dark"` `chrome={false}` ile sayfayı koyulaştırmıyor
     gibi — kasıtlı mı, ayar mı eksik, henüz doğrulanmadı.
 
+### Faz 1 sonuçları (2026-10-17) — TAMAMLANDI (v0.2.0)
+- XLSX (ExcelJS, stil/birleşik hücre/sayı biçimi), XLS/ODS/CSV (SheetJS), PPTX (pptx-preview, liste modu),
+  PDF (pdf.js, tembel sayfa çizimi + "n / N" göstergesi), TXT/MD/JSON/XML/LOG — release derlemesinde emülatörde doğrulandı.
+- Ortak tablo modeli (`web/src/sheet/sheetModel.ts`) iki motoru tek görünümde birleştirir; 2000 satır / 100 sütun sınırı.
+- Öğrenilenler:
+  - **WebView `layoutParams` MATCH_PARENT zorunlu**: AndroidView varsayılanı WRAP_CONTENT → html yüksekliği 0,
+    tüm `height:100%` kaydırma kapları çöker (yalnızca sticky öğeler görünür).
+  - SSF `dd.mm.yyyy`'yi çözemez (nokta = ondalık) → tarih biçimlerinde nokta kaçışlanır; sayılar Türkçe ayırıcıyla.
+  - SheetJS BOM'suz UTF-8 CSV'yi Latin-1 okur → CSV kendi çözücümüzle (UTF-8 → Windows-1254) okunur, `;` ayraç tespiti.
+  - pptx-preview ayrıştırma hatalarını yutar (0 slayt) → 0 slaytta hata ekranı. pptxgenjs çıktısı okunamıyor;
+    gerçek PowerPoint dosyaları sorunsuz. `samples/sunum.pptx` bu hata yolunun örneği olarak kaldı.
+  - Debug derlemede aktivite açılışı ~7 s (derlenmemiş Compose); release ~1–1.6 s. Performansı release ile ölç.
+- Geliştirme: `cd web && npm run dev` → `http://localhost:5173/?type=xlsx&sample=satislar.xlsx` (dev sunucusu
+  `/doc/current`'ı `samples/`'dan verir; özel dosyalar git-dışı `samples/local/`).
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).

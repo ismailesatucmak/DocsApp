@@ -11,9 +11,14 @@ captures/
 # Web
 web/node_modules/
 web/dist/
+web/public/pdfjs/
 
 # Generated viewer bundle (rebuilt from web/ with `npm run build`)
 app/src/main/assets/viewer/
+
+# Private real-world test documents
+samples/local/
+.playwright-mcp/
 
 # Exported sideload builds (gradlew exportApk)
 /*.apk
