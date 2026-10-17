@@ -1,9 +1,5 @@
 package dev.docsapp.viewer
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +41,8 @@ import dev.docsapp.R
 import dev.docsapp.document.OpenedDocument
 import dev.docsapp.ui.components.FileTypeBadge
 import dev.docsapp.ui.components.MessageState
+import dev.docsapp.ui.openWithOtherApp
+import dev.docsapp.ui.shareDocument
 
 @Composable
 fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = viewModel()) {
@@ -105,7 +103,7 @@ private fun ViewerTopBar(document: OpenedDocument?, onBack: () -> Unit) {
             },
             actions = {
                 if (document != null) {
-                    IconButton(onClick = { context.shareDocument(document) }) {
+                    IconButton(onClick = { context.shareDocument(document.uri, document.mimeType) }) {
                         Icon(Icons.Rounded.IosShare, contentDescription = stringResource(R.string.action_share))
                     }
                     Box {
@@ -118,7 +116,7 @@ private fun ViewerTopBar(document: OpenedDocument?, onBack: () -> Unit) {
                                 leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null) },
                                 onClick = {
                                     menuOpen = false
-                                    context.openWithOtherApp(document)
+                                    context.openWithOtherApp(document.uri, document.mimeType)
                                 },
                             )
                         }
@@ -128,28 +126,5 @@ private fun ViewerTopBar(document: OpenedDocument?, onBack: () -> Unit) {
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    }
-}
-
-private fun Context.shareDocument(document: OpenedDocument) {
-    val send = Intent(Intent.ACTION_SEND)
-        .setType(document.mimeType ?: "application/octet-stream")
-        .putExtra(Intent.EXTRA_STREAM, document.uri)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    startChooserSafely(Intent.createChooser(send, getString(R.string.action_share)))
-}
-
-private fun Context.openWithOtherApp(document: OpenedDocument) {
-    val view = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(document.uri, document.mimeType ?: "*/*")
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    startChooserSafely(Intent.createChooser(view, getString(R.string.action_open_with)))
-}
-
-private fun Context.startChooserSafely(intent: Intent) {
-    try {
-        startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        Toast.makeText(this, R.string.no_app_found, Toast.LENGTH_SHORT).show()
     }
 }

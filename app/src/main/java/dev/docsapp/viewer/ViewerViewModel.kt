@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dev.docsapp.document.OpenedDocument
 import dev.docsapp.document.describe
+import dev.docsapp.library.RecentEntry
+import dev.docsapp.libraryStore
 import dev.docsapp.navigation.ViewerRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +43,11 @@ class ViewerViewModel(
             val document = withContext(Dispatchers.IO) { runCatching { resolver.describe(uri) }.getOrNull() }
             Log.d(TAG, "describe done in ${SystemClock.elapsedRealtime() - started}ms -> ${document?.extension}")
             _state.value = document?.let { ViewerState.Ready(it) } ?: ViewerState.Failed
+            document?.let {
+                getApplication<Application>().libraryStore.recordOpened(
+                    RecentEntry(uri.toString(), it.displayName, it.sizeBytes, System.currentTimeMillis()),
+                )
+            }
         }
     }
 

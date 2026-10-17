@@ -121,6 +121,19 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
 - Geliştirme: `cd web && npm run dev` → `http://localhost:5173/?type=xlsx&sample=satislar.xlsx` (dev sunucusu
   `/doc/current`'ı `samples/`'dan verir; özel dosyalar git-dışı `samples/local/`).
 
+### Faz 2 sonuçları (2026-10-17) — TAMAMLANDI (v0.3.0)
+- "Tüm dosyalara erişim" izin kartı → MediaStore taraması (gizli/Android/data hariç), tür çipleri + sayılar,
+  Türkçe katlamalı arama ("butce" → "Bütçe"), sıralama (son değiştirilen / ad (tr collation) / boyut).
+- Son açılanlar (yatay kartlar + "Son" sekmesi) ve Favoriler — DataStore'da JSON; görüntüleyici açılışta kaydeder.
+- Satır menüsü: paylaş, başka uygulamada aç, yeniden adlandır (doğrulamalı, uzantı korunur), sil (onaylı).
+- Geri tuşu: önce arama/filtre temizlenir, ikincil sekmeden Belgeler'e dönülür.
+- Emülatörde uçtan uca doğrulandı (izin, liste, filtre, arama, favori, son, yeniden adlandır, sil, koyu tema).
+- Öğrenilenler:
+  - `adb push` ile konan dosyalar MediaStore'da `is_pending=1` ve boyutsuz kalır → listede görünmez. Gerçek cihazda
+    olmaz; emülatörde `adb shell content call --uri content://media --method scan_volume --arg external_primary`.
+  - Aynı dosya iki farklı URI ile (MediaStore vs. sistem seçici) açılırsa iki ayrı "son" kaydı oluşur; yeniden
+    adlandırma yalnızca MediaStore URI'sini günceller. Bilinen sınırlama.
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).

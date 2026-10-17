@@ -3,17 +3,60 @@
     <string name="app_name">DocsApp</string>
 
     <string name="home_title">Belgeler</string>
-    <string name="home_card_title">Bir belge aç</string>
-    <string name="home_card_body">Word, Excel, PowerPoint, PDF ve metin dosyalarını internet olmadan, reklamsız görüntüle.</string>
     <string name="home_recents_title">Son açılanlar</string>
     <string name="home_recents_empty">Açtığın belgeler burada listelenecek.</string>
+    <string name="home_all_documents">Tüm belgeler (%1$d)</string>
+
+    <string name="tab_documents">Belgeler</string>
+    <string name="tab_recents">Son</string>
+    <string name="tab_favorites">Favoriler</string>
+
+    <string name="search_hint">Belgelerde ara</string>
+    <string name="search_clear">Aramayı temizle</string>
+
+    <string name="family_all">Tümü</string>
+    <string name="family_word">Word</string>
+    <string name="family_sheet">Excel</string>
+    <string name="family_slides">PowerPoint</string>
+    <string name="family_pdf">PDF</string>
+    <string name="family_text">Metin</string>
+    <string name="family_other">Diğer</string>
+
+    <string name="sort_recent">Son değiştirilen</string>
+    <string name="sort_name">Ada göre</string>
+    <string name="sort_size">Boyuta göre</string>
+
+    <string name="permission_title">Belgelerini bul</string>
+    <string name="permission_body">Telefonundaki Word, Excel, PowerPoint ve PDF dosyalarını tek listede görmek için \"Tüm dosyalara erişim\" izni gerekiyor. Dosyaların cihazdan hiçbir yere gönderilmez.</string>
+    <string name="permission_action">İzin ver</string>
+
+    <string name="empty_library_title">Belge bulunamadı</string>
+    <string name="empty_library_body">Telefonunda desteklenen bir belge yok. \"Dosya aç\" ile başka bir konumdan seçebilirsin.</string>
+    <string name="empty_search_title">Sonuç yok</string>
+    <string name="empty_search_body">Aramanı ya da filtreyi değiştirmeyi dene.</string>
+    <string name="empty_recents_title">Henüz belge açmadın</string>
+    <string name="empty_favorites_title">Favori yok</string>
+    <string name="empty_favorites_body">Bir belgenin yanındaki yıldıza dokunarak buraya ekle.</string>
+
+    <string name="favorite_add">Favorilere ekle</string>
+    <string name="favorite_remove">Favorilerden çıkar</string>
+
+    <string name="rename_title">Yeniden adlandır</string>
+    <string name="rename_error_empty">Ad boş olamaz</string>
+    <string name="rename_error_chars">Şu karakterler kullanılamaz: / \\ : * ? \" &lt; &gt; |</string>
+    <string name="rename_error_long">Ad çok uzun</string>
+    <string name="delete_title">Belge silinsin mi?</string>
+    <string name="delete_body">\"%1$s\" kalıcı olarak silinecek.</string>
 
     <string name="action_open_file">Dosya aç</string>
-    <string name="action_choose_file">Dosya seç</string>
     <string name="action_back">Geri</string>
     <string name="action_share">Paylaş</string>
     <string name="action_more">Diğer seçenekler</string>
     <string name="action_open_with">Başka uygulamada aç</string>
+    <string name="action_rename">Yeniden adlandır</string>
+    <string name="action_delete">Sil</string>
+    <string name="action_save">Kaydet</string>
+    <string name="action_cancel">Vazgeç</string>
     <string name="no_app_found">Bu dosyayı açabilecek bir uygulama bulunamadı.</string>
 
     <string name="viewer_error_title">Dosya açılamadı</string>
