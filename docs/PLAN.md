@@ -215,6 +215,16 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
   (`window.__docsappZoom`; yoksa WebView zoom). Excel %100 açılır, tüm tablo genişliği görünene kadar küçülür (en az %10).
 - Bilinen: RTF tabloları rtf.js'te desteklenmiyor (satır içi metne dönüşüyor).
 
+### v0.7.2 (2026-10-18) — DOCX sayfa kayması ve yatay sayfalar
+- Kayma: Word 2023+ varsayılanı Aptos Android'de yok; yerine Carlito (≈%6 dar, satır kısa) kullanılıyordu → sayfaya fazla metin
+  sığıyor, sonraki sayfanın başı yukarı kayıyordu. Çözüm: "DocsApp Metric Sans" (Liberation Sans, OFL; her harf Aptos genişliğine
+  ölçeklenmiş, satır kutusu Word'ün Aptos için kullandığı typo ölçüsü 1,2207 em) — `web/scripts/make-aptos-metrics.py`,
+  editöre `useFonts(packagedFonts(), aptosFonts())` ile "Aptos/Aptos Display → yedek" eşlemesi.
+- Doğrulama: Word COM ile paragraf başına sayfa (Information(3)) ↔ görüntüleyici; Aptos, Calibri, Arial, Times ve antetli
+  belgelerde sayfa başları birebir aynı. Öğrenilen: Word kat aralığında satır = tek satır × kat (doğrusal).
+- Yatay: editörün "sayfa genişliğine sığdır"ı ilk sayfaya bakıyor; dikey+yatay karışık belgede yatay sayfa taşıyordu.
+  `pageWidths` (w:pgSz) ile en geniş sayfaya göre sabit yakınlaştırma; dönmede yeniden hesaplanır.
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).
