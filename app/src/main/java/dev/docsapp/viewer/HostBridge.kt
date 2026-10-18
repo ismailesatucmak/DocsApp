@@ -21,7 +21,7 @@ sealed interface HostMessage {
     data class Editing(val editing: Boolean) : HostMessage
     data class Dirty(val dirty: Boolean) : HostMessage
     data class SaveFailed(val reason: String) : HostMessage
-    /** Serialized .docx produced by the editor in response to a save request. */
+    /** The edited document (.docx or .xlsx) produced in response to a save request. */
     class Document(val bytes: ByteArray) : HostMessage
 }
 

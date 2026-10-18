@@ -28,7 +28,8 @@ declare global {
   }
 }
 
-const binarySupported = new URLSearchParams(window.location.search).get('binary') === '1'
+// Read on use, not on import: renderer modules are also imported by node tests without a window.
+const binarySupported = () => new URLSearchParams(window.location.search).get('binary') === '1'
 
 export function postEvent(event: HostEvent): void {
   window.docsappBridge?.postMessage(JSON.stringify(event))
@@ -37,7 +38,7 @@ export function postEvent(event: HostEvent): void {
 export function postDocument(bytes: Uint8Array): void {
   const channel = window.docsappBridge
   if (!channel) return
-  if (binarySupported) {
+  if (binarySupported()) {
     channel.postMessage(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)
   } else {
     channel.postMessage(JSON.stringify({ type: 'bytes', base64: toBase64(bytes) }))

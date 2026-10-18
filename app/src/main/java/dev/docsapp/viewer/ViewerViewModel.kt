@@ -11,6 +11,7 @@ import androidx.navigation.toRoute
 import dev.docsapp.document.OpenedDocument
 import dev.docsapp.document.describe
 import dev.docsapp.editing.DocumentSaver
+import dev.docsapp.editing.EditableFormat
 import dev.docsapp.editing.SaveOutcome
 import dev.docsapp.library.RecentEntry
 import dev.docsapp.libraryStore
@@ -84,7 +85,7 @@ class ViewerViewModel(
             }
             _state.value = ViewerState.Ready(document)
             _edit.value = EditState(
-                canEdit = document.extension == "docx",
+                canEdit = EditableFormat.fromExtension(document.extension) != null,
                 canOverwrite = withContext(Dispatchers.IO) { saver.canOverwrite(uri) },
             )
             if (resolver.canReopenLater(uri)) {

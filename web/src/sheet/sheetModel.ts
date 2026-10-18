@@ -30,6 +30,10 @@ export interface SheetCell {
   /** Covered by a merged range; not rendered. */
   hidden?: boolean
   numeric?: boolean
+  /** Holds a formula; its shown value is the result Excel cached. */
+  formula?: boolean
+  /** Formatted as a date, so typed "18.10.2026" is stored as a date. */
+  date?: boolean
 }
 
 export interface SheetModel {
@@ -38,6 +42,7 @@ export interface SheetModel {
   colWidths: number[]
   rowsTruncated: boolean
   colsTruncated: boolean
+  hasFormulas?: boolean
 }
 
 // Default Office 2013+ theme: lt1, dk1, lt2, dk2, accent1..6, hyperlink, followed hyperlink.
@@ -76,15 +81,25 @@ function toTurkishSeparators(text: string): string {
 
 /**
  * Turkish workbooks commonly use "dd.mm.yyyy"; SSF reads a bare "." as a decimal point and throws.
- * Escape dots in date-only formats (no 0/# digit placeholders).
+ * Escape dots in date-only formats (no 0/# digit placeholders). A bare "/" is the locale's date
+ * separator (Turkish Excel saves "dd/mm/yyyy"), shown as "." here.
  */
 function normalizeFormat(numFmt: string | undefined): string {
   if (!numFmt) return 'General'
   const isDateLike = /[dmyhs]/i.test(numFmt) && !/[0#?]/.test(numFmt)
-  return isDateLike ? numFmt.replace(/(?<!\\)\./g, '\\.') : numFmt
+  return isDateLike ? numFmt.replace(/(?<!\\)[./]/g, '\\.') : numFmt
 }
 
-function formatValue(value: unknown, numFmt: string | undefined): { text: string; numeric: boolean } {
+export function isDateFormat(numFmt: string | undefined): boolean {
+  return !!numFmt && XLSX.SSF.is_date(normalizeFormat(numFmt))
+}
+
+/** A date format with a calendar part (day or year), not a time-only one like "hh:mm". */
+export function isCalendarFormat(numFmt: string | undefined): boolean {
+  return isDateFormat(numFmt) && /[dy]/i.test(numFmt!.replace(/"[^"]*"|\[[^\]]*\]|\\./g, ''))
+}
+
+export function formatValue(value: unknown, numFmt: string | undefined): { text: string; numeric: boolean } {
   const format = normalizeFormat(numFmt)
   if (typeof value === 'number') {
     const formatted = safeFormat(format, value)
@@ -107,8 +122,12 @@ function safeFormat(format: string, value: number): string {
   }
 }
 
+function isFormula(value: ExcelJS.CellValue): boolean {
+  return typeof value === 'object' && value !== null && ('formula' in value || 'sharedFormula' in value)
+}
+
 /** Unwraps ExcelJS composite values (formula, rich text, hyperlink, error) to a plain value. */
-function plainValue(value: ExcelJS.CellValue): unknown {
+export function plainValue(value: ExcelJS.CellValue): unknown {
   if (value === null || value === undefined) return value
   if (typeof value !== 'object' || value instanceof Date) return value
   if ('result' in value) return plainValue(value.result as ExcelJS.CellValue)
@@ -167,12 +186,16 @@ export function fromExcelJs(workbook: ExcelJS.Workbook): SheetModel[] {
       const rowCount = Math.min(totalRows, MAX_ROWS)
       const colCount = Math.min(ws.columnCount, MAX_COLS)
       const rows: SheetCell[][] = []
+      let hasFormulas = false
       for (let r = 1; r <= rowCount; r++) {
         const row: SheetCell[] = []
         for (let c = 1; c <= colCount; c++) {
           const cell = ws.getCell(r, c)
           const { text, numeric } = formatValue(plainValue(cell.value), cell.numFmt)
-          row.push({ text, numeric, style: styleOf(cell) })
+          const model: SheetCell = { text, numeric, style: styleOf(cell) }
+          if (isFormula(cell.value)) model.formula = hasFormulas = true
+          if (isCalendarFormat(cell.numFmt)) model.date = true
+          row.push(model)
         }
         rows.push(row)
       }
@@ -184,6 +207,7 @@ export function fromExcelJs(workbook: ExcelJS.Workbook): SheetModel[] {
         colWidths,
         rowsTruncated: totalRows > MAX_ROWS,
         colsTruncated: ws.columnCount > MAX_COLS,
+        hasFormulas,
       }
     })
 }

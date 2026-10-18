@@ -24,9 +24,7 @@ sealed interface SaveOutcome {
     data class Failed(val reason: String) : SaveOutcome
 }
 
-private const val DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 private const val SCAN_TIMEOUT_SECONDS = 5L
-private val ZIP_MAGIC = byteArrayOf(0x50, 0x4b, 0x03, 0x04)
 
 /** Writes edited documents back. All methods block; call them off the main thread. */
 class DocumentSaver(private val context: Context) {
@@ -48,8 +46,8 @@ class DocumentSaver(private val context: Context) {
      * written and read back with the expected size; on any failure the original is restored.
      */
     fun overwrite(document: OpenedDocument, bytes: ByteArray): SaveOutcome {
-        if (!bytes.startsWith(ZIP_MAGIC)) return SaveOutcome.Failed("invalid-output")
-        val backup = File.createTempFile("backup-", ".docx", context.cacheDir)
+        val format = validFormat(document, bytes) ?: return SaveOutcome.Failed("invalid-output")
+        val backup = File.createTempFile("backup-", ".${format.extension}", context.cacheDir)
         try {
             resolver.openInputStream(document.uri)?.use { input -> backup.outputStream().use { input.copyTo(it) } }
                 ?: return SaveOutcome.Failed("read-original")
@@ -73,30 +71,43 @@ class DocumentSaver(private val context: Context) {
 
     /** Writes a new file next to the original when possible, otherwise into Downloads. */
     fun saveCopy(document: OpenedDocument, bytes: ByteArray): SaveOutcome {
-        if (!bytes.startsWith(ZIP_MAGIC)) return SaveOutcome.Failed("invalid-output")
+        val format = validFormat(document, bytes) ?: return SaveOutcome.Failed("invalid-output")
         return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) copyViaMediaStore(document, bytes) else copyViaFile(document, bytes)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                copyViaMediaStore(document, format, bytes)
+            } else {
+                copyViaFile(document, bytes)
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Save copy failed for ${document.uri}", e)
             SaveOutcome.Failed("write")
         }
     }
 
-    private fun copyViaMediaStore(document: OpenedDocument, bytes: ByteArray): SaveOutcome {
+    /** The editor output must be a package of the document's own format; anything else is never written. */
+    private fun validFormat(document: OpenedDocument, bytes: ByteArray): EditableFormat? =
+        EditableFormat.fromExtension(document.extension)?.takeIf { it.isValidPackage(bytes) }
+
+    private fun copyViaMediaStore(document: OpenedDocument, format: EditableFormat, bytes: ByteArray): SaveOutcome {
         val downloads = "${Environment.DIRECTORY_DOWNLOADS}/"
         val preferred = relativePathOf(document.uri) ?: downloads
-        return runCatching { insertAndWrite(preferred, document, bytes) }
-            .recoverCatching { if (preferred != downloads) insertAndWrite(downloads, document, bytes) else throw it }
+        return runCatching { insertAndWrite(preferred, document, format, bytes) }
+            .recoverCatching { if (preferred != downloads) insertAndWrite(downloads, document, format, bytes) else throw it }
             .getOrThrow()
     }
 
-    private fun insertAndWrite(relativePath: String, document: OpenedDocument, bytes: ByteArray): SaveOutcome {
+    private fun insertAndWrite(
+        relativePath: String,
+        document: OpenedDocument,
+        format: EditableFormat,
+        bytes: ByteArray,
+    ): SaveOutcome {
         val collection = MediaStore.Files.getContentUri("external")
         val name = copyName(document.displayName) { existsInMediaStore(relativePath, it) }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
-            put(MediaStore.MediaColumns.MIME_TYPE, document.mimeType ?: DOCX_MIME)
+            put(MediaStore.MediaColumns.MIME_TYPE, format.mimeType)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = resolver.insert(collection, values) ?: throw IOException("insert refused for $relativePath")
@@ -163,9 +174,6 @@ class DocumentSaver(private val context: Context) {
         const val TAG = "DocumentSaver"
     }
 }
-
-private fun ByteArray.startsWith(prefix: ByteArray): Boolean =
-    size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
 
 private fun InputStream.countBytes(): Long {
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)

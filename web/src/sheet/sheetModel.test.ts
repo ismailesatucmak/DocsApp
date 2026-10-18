@@ -59,6 +59,22 @@ describe('fromExcelJs', () => {
     expect(fromExcelJs(wb)[0].rows[1][0].text).toBe('4')
   })
 
+  it('flags formula and date cells for editing', async () => {
+    const wb = await excelJsWorkbook((ws) => {
+      ws.getCell('A1').value = 2
+      ws.getCell('A2').value = { formula: 'A1*2', result: 4 }
+      ws.getCell('A3').value = 46313
+      ws.getCell('A3').numFmt = 'dd/mm/yyyy'
+    })
+    const [sheet] = fromExcelJs(wb)
+    expect(sheet.hasFormulas).toBe(true)
+    expect(sheet.rows[0][0]).not.toHaveProperty('formula')
+    expect(sheet.rows[1][0].formula).toBe(true)
+    expect(sheet.rows[2][0].date).toBe(true)
+    // "/" in a format code is the locale's date separator: "." in Turkish.
+    expect(sheet.rows[2][0].text).toBe('18.10.2026')
+  })
+
   it('maps bold, fill color and alignment to cell style', async () => {
     const wb = await excelJsWorkbook((ws) => {
       const cell = ws.getCell('A1')

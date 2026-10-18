@@ -188,6 +188,21 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
   makinede gerçek eski dosya bulunamadı.
 - Öğrenilen: PowerShell 5.1, BOM'suz UTF-8 betikleri ANSI okur → COM'a giden Türkçe metin bozulur (betik BOM'lu kaydedildi).
 
+### Faz 6 sonuçları (2026-10-18) — Excel düzenleme TAMAMLANDI (v0.7.0)
+- Kapsam: .xlsx hücre değeri (sayı, metin, boşaltma, `gg.aa.yyyy` tarih). Kaydet (üzerine) + Kopya olarak kaydet, Word ile aynı akış.
+- **Karar: ExcelJS ile yeniden yazma reddedildi.** Excel'in oluşturduğu tabloyu (ListObject) bozuk yazıyor (Excel dosyayı açamadı),
+  grafik/çizimleri düşürüyor, sayı biçimi kaçışlarını (`\ `) siliyor. Yerine `web/src/sheet/xlsxPatch.ts`: özgün paket açılır,
+  yalnız düzenlenen sayfa XML'indeki hücreler ve `workbook.xml` (`fullCalcOnLoad`) değişir, diğer tüm parçalar bayt bayt aynı kalır.
+  Bu sayede grafikli/pivotlu dosyalarda da üzerine kaydetme güvenli. ExcelJS yalnız okuma/görüntüleme için.
+- Kilitli hücreler: formül, dizi formülü aralığı, tablo başlığı, zengin veri (`cm`/`vm`), saat-only, 1904 tarih sistemi.
+  Önekli ad alanlı (`<x:c>`) sayfalar salt okunur.
+- Doğrulama: Excel COM ile gerçek kitap (₺ biçimi, tablo, koşullu biçim, doğrulama, ad, yorum, gizli sayfa, grafik) → açılıyor,
+  farklar yalnız düzenlenen hücre + bağımlı formüller; emülatörde gerçek Gboard ile düzenle/kaydet/kopya; 20 bin satırda kayıt ≈3 sn.
+- Sınırlama: uygulama formülleri yeniden hesaplamaz; düzenlemeden sonra (ve yeniden açınca) formül sonuçları eski görünür,
+  Excel açınca günceller (düzenleme çubuğunda uyarı var). CSV/XLS/ODS düzenleme yok. Sadece görüntülenen 2000 satır × 100 sütun düzenlenebilir.
+- Öğrenilen: `tsc -b` `src/` içine `.js` üretir ve Vite `.tsx` yerine onları çözümler → eski kod paketlenir. Tür denetimi `npm run typecheck`.
+  PowerShell COM'da sayı biçimi `NumberFormatLocal` ile verilmeli (tr-TR'de `NumberFormat` bozuluyor).
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).

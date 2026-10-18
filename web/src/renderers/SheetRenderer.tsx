@@ -1,16 +1,20 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { StatusView } from '../components/StatusView'
 import { MAX_COLS, MAX_ROWS, type SheetCell, type SheetModel } from '../sheet/sheetModel'
-import { parseWorkbook } from '../sheet/parseWorkbook'
+import { parseWorkbook, type ParsedWorkbook } from '../sheet/parseWorkbook'
+import { useSheetEditing, type CellPosition } from '../sheet/useSheetEditing'
 import { mark } from '../timing'
+import { CellEditBar } from './sheet/CellEditBar'
 import type { RendererProps } from './types'
 import './sheet.css'
 
 const INITIAL_ROWS = 200
 const ROW_BATCH = 300
 const PRELOAD_MARGIN = '0px 0px 800px 0px'
+// Wait for the keyboard to finish resizing the WebView before revealing the selected cell.
+const KEYBOARD_SETTLE_MS = 350
 
-type ParseState ={ status: 'parsing' } | { status: 'ready'; sheets: SheetModel[] } | { status: 'error' }
+type ParseState = { status: 'parsing' } | ({ status: 'ready' } & ParsedWorkbook) | { status: 'error' }
 
 function columnLabel(index: number): string {
   let label = ''
@@ -64,13 +68,62 @@ export function truncationNotice(sheet: Pick<SheetModel, 'rowsTruncated' | 'cols
   return null
 }
 
-function SheetTable({ sheet }: { sheet: SheetModel }) {
+interface RowProps {
+  row: SheetCell[]
+  index: number
+  edited: ReadonlyMap<number, SheetCell> | undefined
+  selectedCol: number | undefined
+}
+
+/** Memoized so an edit or selection change re-renders one row, not the whole sheet. */
+const SheetRow = memo(function SheetRow({ row, index, edited, selectedCol }: RowProps) {
+  return (
+    <tr data-row={index}>
+      <th scope="row">{index + 1}</th>
+      {row.map((original, c) => {
+        if (original.hidden) return null
+        const cell = edited?.get(c) ?? original
+        return (
+          <td
+            key={c}
+            data-col={c}
+            colSpan={cell.colSpan}
+            rowSpan={cell.rowSpan}
+            style={cellStyle(cell)}
+            className={c === selectedCol ? 'is-selected' : undefined}
+          >
+            {cell.text}
+          </td>
+        )
+      })}
+    </tr>
+  )
+})
+
+interface TableProps {
+  sheet: SheetModel
+  edited: ReadonlyMap<number, ReadonlyMap<number, SheetCell>> | undefined
+  selected: CellPosition | null
+  onCellTap?: (pos: CellPosition) => void
+}
+
+function positionOf(event: MouseEvent): CellPosition | null {
+  const td = (event.target as Element).closest('td[data-col]')
+  const tr = td?.closest('tr[data-row]')
+  if (!td || !tr) return null
+  return { row: Number(tr.getAttribute('data-row')), col: Number(td.getAttribute('data-col')) }
+}
+
+function SheetTable({ sheet, edited, selected, onCellTap }: TableProps) {
   const { shownRows, sentinelRef } = useProgressiveRows(sheet.rows.length)
   if (sheet.rows.length === 0) {
     return <p className="sheet__empty">Bu sayfa boş.</p>
   }
   return (
-    <table className="sheet__table">
+    <table
+      className={`sheet__table${onCellTap ? ' is-editing' : ''}`}
+      onClick={onCellTap && ((e) => positionOf(e) && onCellTap(positionOf(e)!))}
+    >
       <colgroup>
         <col className="sheet__index-col" />
         {sheet.colWidths.map((width, i) => (
@@ -89,16 +142,13 @@ function SheetTable({ sheet }: { sheet: SheetModel }) {
       </thead>
       <tbody>
         {sheet.rows.slice(0, shownRows).map((row, r) => (
-          <tr key={r}>
-            <th scope="row">{r + 1}</th>
-            {row.map((cell, c) =>
-              cell.hidden ? null : (
-                <td key={c} colSpan={cell.colSpan} rowSpan={cell.rowSpan} style={cellStyle(cell)}>
-                  {cell.text}
-                </td>
-              ),
-            )}
-          </tr>
+          <SheetRow
+            key={r}
+            row={row}
+            index={r}
+            edited={edited?.get(r)}
+            selectedCol={selected?.row === r ? selected.col : undefined}
+          />
         ))}
         {shownRows < sheet.rows.length && (
           <tr ref={sentinelRef} aria-hidden="true">
@@ -110,17 +160,127 @@ function SheetTable({ sheet }: { sheet: SheetModel }) {
   )
 }
 
+/** Keeps the selected cell visible when it changes and when the keyboard resizes the page. */
+function useRevealSelected(scrollerRef: React.RefObject<HTMLDivElement | null>, selected: CellPosition | null) {
+  useEffect(() => {
+    if (!selected) return
+    const reveal = () =>
+      scrollerRef.current
+        ?.querySelector(`tr[data-row="${selected.row}"] td[data-col="${selected.col}"]`)
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const timer = window.setTimeout(reveal, KEYBOARD_SETTLE_MS)
+    window.addEventListener('resize', reveal)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('resize', reveal)
+    }
+  }, [scrollerRef, selected])
+}
+
+function SheetView({ bytes, parsed }: { bytes: Uint8Array; parsed: ParsedWorkbook }) {
+  const [active, setActive] = useState(0)
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const sheet = parsed.sheets[Math.min(active, parsed.sheets.length - 1)]
+  const { editing, overrides, selected, select, commit } = useSheetEditing({ bytes, excel: parsed.excel, sheet })
+  // The draft belongs to one cell; a new selection starts from that cell's value in the same render,
+  // so the edit box can select it on focus.
+  const [typed, setTyped] = useState<{ key: string; text: string } | null>(null)
+  const draftKey = selected ? `${sheet.name}!${selected.ref}` : null
+  const draft = typed && typed.key === draftKey ? typed.text : (selected?.initial ?? '')
+  const setDraft = useCallback((text: string) => draftKey && setTyped({ key: draftKey, text }), [draftKey])
+  useRevealSelected(scrollerRef, selected)
+
+  const commitDraft = useCallback(() => {
+    if (selected && !selected.lockedReason && draft !== selected.initial) commit(draft)
+    setTyped(null)
+  }, [selected, draft, commit])
+
+  // ✕ and Escape drop what was typed into the cell.
+  const cancel = useCallback(() => {
+    setTyped(null)
+    select(null)
+  }, [select])
+
+  // Tapping another cell keeps what was typed, like Excel.
+  const handleCellTap = useCallback(
+    (pos: CellPosition) => {
+      commitDraft()
+      select(pos)
+    },
+    [commitDraft, select],
+  )
+
+  const handleCommit = useCallback(
+    (next: boolean) => {
+      commitDraft()
+      if (next && selected) select({ row: Math.min(selected.row + 1, sheet.rows.length - 1), col: selected.col })
+    },
+    [commitDraft, selected, select, sheet.rows.length],
+  )
+
+  const notice = truncationNotice(sheet)
+  const edited = overrides.get(sheet.name)
+  const hasEdits = [...overrides.values()].some((rows) => rows.size > 0)
+  return (
+    <div className="renderer sheet">
+      {notice && (
+        <p className="sheet__notice" role="note">
+          {notice}
+        </p>
+      )}
+      <div className="sheet__scroller" ref={scrollerRef}>
+        <SheetTable
+          key={active}
+          sheet={sheet}
+          edited={edited}
+          selected={editing ? selected : null}
+          onCellTap={editing ? handleCellTap : undefined}
+        />
+      </div>
+      {editing && !selected && <p className="cell-edit__hint">Düzenlemek için bir hücreye dokunun.</p>}
+      {editing && selected && (
+        <CellEditBar
+          cell={selected}
+          cellKey={draftKey ?? selected.ref}
+          draft={draft}
+          onDraftChange={setDraft}
+          onCommit={handleCommit}
+          onClose={cancel}
+          showFormulaNotice={hasEdits && parsed.sheets.some((s) => s.hasFormulas)}
+        />
+      )}
+      {parsed.sheets.length > 1 && (
+        <nav className="sheet__tabs" aria-label="Sayfalar">
+          {parsed.sheets.map((s, i) => (
+            <button
+              key={s.name + i}
+              type="button"
+              className="sheet__tab"
+              aria-current={i === active ? 'page' : undefined}
+              onClick={() => {
+                commitDraft()
+                setActive(i)
+              }}
+            >
+              {s.name}
+            </button>
+          ))}
+        </nav>
+      )}
+    </div>
+  )
+}
+
 export default function SheetRenderer({ bytes, ext, onReady }: RendererProps) {
   const [state, setState] = useState<ParseState>({ status: 'parsing' })
-  const [active, setActive] = useState(0)
 
   useEffect(() => {
     let cancelled = false
     mark('sheet parse start')
     parseWorkbook(bytes, ext)
-      .then((sheets) => {
-        mark(`sheet parsed (${sheets.length} sheets)`)
-        if (!cancelled) setState({ status: 'ready', sheets })
+      .then((parsed) => {
+        mark(`sheet parsed (${parsed.sheets.length} sheets)`)
+        if (!cancelled) setState({ status: 'ready', ...parsed })
       })
       .catch(() => !cancelled && setState({ status: 'error' }))
     return () => {
@@ -136,34 +296,5 @@ export default function SheetRenderer({ bytes, ext, onReady }: RendererProps) {
   if (state.status === 'error' || state.sheets.length === 0) {
     return <StatusView kind="error" title="Tablo okunamadı" message="Dosya bozuk ya da parola korumalı olabilir." />
   }
-
-  const sheet = state.sheets[Math.min(active, state.sheets.length - 1)]
-  const notice = truncationNotice(sheet)
-  return (
-    <div className="renderer sheet">
-      {notice && (
-        <p className="sheet__notice" role="note">
-          {notice}
-        </p>
-      )}
-      <div className="sheet__scroller">
-        <SheetTable key={active} sheet={sheet} />
-      </div>
-      {state.sheets.length > 1 && (
-        <nav className="sheet__tabs" aria-label="Sayfalar">
-          {state.sheets.map((s, i) => (
-            <button
-              key={s.name + i}
-              type="button"
-              className="sheet__tab"
-              aria-current={i === active ? 'page' : undefined}
-              onClick={() => setActive(i)}
-            >
-              {s.name}
-            </button>
-          ))}
-        </nav>
-      )}
-    </div>
-  )
+  return <SheetView bytes={bytes} parsed={state} />
 }
