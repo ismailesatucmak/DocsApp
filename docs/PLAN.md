@@ -225,6 +225,11 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
 - Yatay: editörün "sayfa genişliğine sığdır"ı ilk sayfaya bakıyor; dikey+yatay karışık belgede yatay sayfa taşıyordu.
   `pageWidths` (w:pgSz) ile en geniş sayfaya göre sabit yakınlaştırma; dönmede yeniden hesaplanır.
 
+### v0.7.3 (2026-10-18) — Yatay DOC/RTF/ODT
+- DOC dönüştürücüsü sayfa boyutunu vermiyor; sayfa her zaman dikey A4'tü ve yatay belgelerin geniş tabloları sayfadan taşıyordu.
+  Sayfa genişliği artık sabit genişlikli içerikten (tablo/görsel) seçiliyor: dikey A4'e sığıyorsa dikey, değilse yatay A4,
+  o da yetmezse içerik kadar (`flow/pageSize.ts`). Metin her genişliğe akabildiği için ölçüme katılmıyor.
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).
