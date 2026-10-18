@@ -32,8 +32,19 @@ class ViewerController {
     var onDocumentBytes: ((ByteArray) -> Unit)? = null
     var onSaveFailed: ((String) -> Unit)? = null
 
-    fun zoomIn(): Boolean = webView?.zoomIn() ?: false
-    fun zoomOut(): Boolean = webView?.zoomOut() ?: false
+    fun zoomIn() = zoom(step = 1) { it.zoomIn() }
+    fun zoomOut() = zoom(step = -1) { it.zoomOut() }
+
+    /**
+     * Sheets and converted documents zoom their own scroller (window.__docsappZoom); everything else uses the
+     * WebView's page zoom.
+     */
+    private fun zoom(step: Int, pageZoom: (WebView) -> Unit) {
+        val view = webView ?: return
+        view.evaluateJavascript(
+            "(function(){var z=window.__docsappZoom;if(!z)return false;z.step($step);return true})()",
+        ) { handled -> if (handled != "true") pageZoom(view) }
+    }
 
     /** Searches the rendered DOM text (DOCX, sheets, slides, text). PDF pages are canvases and have no DOM text. */
     fun find(query: String) {

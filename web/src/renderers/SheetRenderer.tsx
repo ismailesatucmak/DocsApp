@@ -4,6 +4,7 @@ import { MAX_COLS, MAX_ROWS, type SheetCell, type SheetModel } from '../sheet/sh
 import { parseWorkbook, type ParsedWorkbook } from '../sheet/parseWorkbook'
 import { useSheetEditing, type CellPosition } from '../sheet/useSheetEditing'
 import { mark } from '../timing'
+import { usePinchZoom } from '../zoom/usePinchZoom'
 import { CellEditBar } from './sheet/CellEditBar'
 import type { RendererProps } from './types'
 import './sheet.css'
@@ -180,7 +181,11 @@ function useRevealSelected(scrollerRef: React.RefObject<HTMLDivElement | null>, 
 function SheetView({ bytes, parsed }: { bytes: Uint8Array; parsed: ParsedWorkbook }) {
   const [active, setActive] = useState(0)
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const zoomRef = useRef<HTMLDivElement>(null)
   const sheet = parsed.sheets[Math.min(active, parsed.sheets.length - 1)]
+  // Starts at 100%; pinch or − zooms out until the whole table width is visible.
+  usePinchZoom({ scrollerRef, stageRef, contentRef: zoomRef, initial: 'natural', layoutKey: active })
   const { editing, overrides, selected, select, commit, flushRef, setDraftChanged } = useSheetEditing({
     bytes,
     excel: parsed.excel,
@@ -242,13 +247,17 @@ function SheetView({ bytes, parsed }: { bytes: Uint8Array; parsed: ParsedWorkboo
         </p>
       )}
       <div className="sheet__scroller" ref={scrollerRef}>
-        <SheetTable
-          key={active}
-          sheet={sheet}
-          edited={edited}
-          selected={editing ? selected : null}
-          onCellTap={editing ? handleCellTap : undefined}
-        />
+        <div className="sheet__stage" ref={stageRef}>
+          <div className="sheet__zoom" ref={zoomRef}>
+            <SheetTable
+              key={active}
+              sheet={sheet}
+              edited={edited}
+              selected={editing ? selected : null}
+              onCellTap={editing ? handleCellTap : undefined}
+            />
+          </div>
+        </div>
       </div>
       {editing && !selected && <p className="cell-edit__hint">Düzenlemek için bir hücreye dokunun.</p>}
       {editing && selected && (

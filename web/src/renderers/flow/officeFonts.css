@@ -1,0 +1,144 @@
+/*
+ * Metric-compatible stand-ins for common Office fonts (Android ships none of them), so converted documents
+ * wrap lines where Word does. Same files the DOCX editor bundles; Vite emits each file once.
+ */
+@font-face {
+  font-family: 'Times New Roman';
+  src: local('Times New Roman'), url('../../../node_modules/@docx-editor.dev/fonts/assets/LiberationSerif-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Times New Roman';
+  src: local('Times New Roman'), url('../../../node_modules/@docx-editor.dev/fonts/assets/LiberationSerif-Bold.ttf') format('truetype');
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Times New Roman';
+  src: local('Times New Roman'), url('../../../node_modules/@docx-editor.dev/fonts/assets/LiberationSerif-Italic.ttf') format('truetype');
+  font-weight: normal;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Times New Roman';
+  src: local('Times New Roman'), url('../../../node_modules/@docx-editor.dev/fonts/assets/LiberationSerif-BoldItalic.ttf') format('truetype');
+  font-weight: bold;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Arial';
+  src: local('Arial'), url('../../../node_modules/@docx-editor.dev/fonts/assets/LiberationSans-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Arial';
+  src: local('Arial'), url('../../../node_modules/@docx-editor.dev/fonts/assets/LiberationSans-Bold.ttf') format('truetype');
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Arial';
+  src: local('Arial'), url('../../../node_modules/@docx-editor.dev/fonts/assets/LiberationSans-Italic.ttf') format('truetype');
+  font-weight: normal;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Arial';
+  src: local('Arial'), url('../../../node_modules/@docx-editor.dev/fonts/assets/LiberationSans-BoldItalic.ttf') format('truetype');
+  font-weight: bold;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Calibri';
+  src: local('Calibri'), url('../../../node_modules/@docx-editor.dev/fonts/assets/Carlito-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Calibri';
+  src: local('Calibri'), url('../../../node_modules/@docx-editor.dev/fonts/assets/Carlito-Bold.ttf') format('truetype');
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Calibri';
+  src: local('Calibri'), url('../../../node_modules/@docx-editor.dev/fonts/assets/Carlito-Italic.ttf') format('truetype');
+  font-weight: normal;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Calibri';
+  src: local('Calibri'), url('../../../node_modules/@docx-editor.dev/fonts/assets/Carlito-BoldItalic.ttf') format('truetype');
+  font-weight: bold;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cambria';
+  src: local('Cambria'), url('../../../node_modules/@docx-editor.dev/fonts/assets/Caladea-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cambria';
+  src: local('Cambria'), url('../../../node_modules/@docx-editor.dev/fonts/assets/Caladea-Bold.ttf') format('truetype');
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cambria';
+  src: local('Cambria'), url('../../../node_modules/@docx-editor.dev/fonts/assets/Caladea-Italic.ttf') format('truetype');
+  font-weight: normal;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cambria';
+  src: local('Cambria'), url('../../../node_modules/@docx-editor.dev/fonts/assets/Caladea-BoldItalic.ttf') format('truetype');
+  font-weight: bold;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Courier New';
+  src: local('Courier New'), url('../../../node_modules/@docx-editor.dev/fonts/assets/LiberationMono-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Courier New';
+  src: local('Courier New'), url('../../../node_modules/@docx-editor.dev/fonts/assets/LiberationMono-Bold.ttf') format('truetype');
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Courier New';
+  src: local('Courier New'), url('../../../node_modules/@docx-editor.dev/fonts/assets/LiberationMono-Italic.ttf') format('truetype');
+  font-weight: normal;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Courier New';
+  src: local('Courier New'), url('../../../node_modules/@docx-editor.dev/fonts/assets/LiberationMono-BoldItalic.ttf') format('truetype');
+  font-weight: bold;
+  font-style: italic;
+  font-display: swap;
+}

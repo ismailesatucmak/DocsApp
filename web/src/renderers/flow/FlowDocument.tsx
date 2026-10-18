@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { StatusView } from '../../components/StatusView'
 import { mark } from '../../timing'
+import { usePinchZoom } from '../../zoom/usePinchZoom'
+import './officeFonts.css'
 import './flow.css'
 
 interface FlowDocumentProps {
@@ -11,15 +13,19 @@ interface FlowDocumentProps {
   errorTitle: string
 }
 
-const SHEET_PADDING_PX = 24
-
 /**
- * Shared "paper" view for formats converted to HTML (DOC, RTF, ODT): one white sheet, scaled down with CSS zoom
- * when the converted layout is wider than the phone so nothing needs horizontal scrolling.
+ * Shared page view for formats converted to HTML (DOC, RTF, ODT). Like Word's print layout, the text is laid out
+ * on an A4-wide page with the document's own table widths, then fitted to the screen; pinch or +/− to read.
+ * (Reflowing to the phone width broke justified text and squeezed tables until words split mid-word.)
  */
 export function FlowDocument({ build, onReady, label, errorTitle }: FlowDocumentProps) {
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(false)
+  const [built, setBuilt] = useState(false)
+
+  usePinchZoom({ scrollerRef, stageRef, contentRef: sheetRef, initial: 'fit', layoutKey: built })
 
   useEffect(() => {
     const sheet = sheetRef.current
@@ -28,9 +34,7 @@ export function FlowDocument({ build, onReady, label, errorTitle }: FlowDocument
     build(sheet)
       .then(() => {
         if (cancelled) return
-        const available = (sheet.parentElement?.clientWidth ?? window.innerWidth) - SHEET_PADDING_PX
-        const natural = sheet.scrollWidth
-        if (natural > available) sheet.style.setProperty('zoom', String(available / natural))
+        setBuilt(true)
         mark(`${label} rendered`)
         requestAnimationFrame(() => onReady())
       })
@@ -49,8 +53,10 @@ export function FlowDocument({ build, onReady, label, errorTitle }: FlowDocument
   }
   return (
     <div className="renderer flow">
-      <div className="flow__scroller">
-        <div ref={sheetRef} className="flow__sheet" />
+      <div className="flow__scroller" ref={scrollerRef}>
+        <div className="flow__stage" ref={stageRef}>
+          <div ref={sheetRef} className="flow__sheet" />
+        </div>
       </div>
     </div>
   )

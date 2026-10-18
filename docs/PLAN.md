@@ -205,6 +205,16 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
 - Öğrenilen: `tsc -b` `src/` içine `.js` üretir ve Vite `.tsx` yerine onları çözümler → eski kod paketlenir. Tür denetimi `npm run typecheck`.
   PowerShell COM'da sayı biçimi `NumberFormatLocal` ile verilmeli (tr-TR'de `NumberFormat` bozuluyor).
 
+### v0.7.1 (2026-10-18) — DOC sayfa düzeni ve tablo yakınlaştırma
+- Kullanıcı geri bildirimi: DOC metni "kaymış" görünüyordu (telefona yeniden akıtma: iki yana yaslı metinde dev boşluklar,
+  `width:auto !important` ile daralan tablo sütunları, `overflow-wrap:anywhere` ile kelime ortasından kırılma).
+- Karar: DOC/RTF/ODT artık Word'ün sayfa düzeni gibi 794 px (A4) sayfada, belgenin kendi tablo genişlikleriyle çizilir ve
+  ekrana sığdırılır. Times New Roman/Arial/Calibri/Cambria/Courier New için ölçü uyumlu Liberation/Carlito/Caladea yazıları
+  (docx-editor ile aynı dosyalar, APK büyümedi).
+- Uygulama içi yakınlaştırma (`web/src/zoom`): iki parmak (hareket sırasında transform, bitince CSS zoom) ve +/− düğmeleri
+  (`window.__docsappZoom`; yoksa WebView zoom). Excel %100 açılır, tüm tablo genişliği görünene kadar küçülür (en az %10).
+- Bilinen: RTF tabloları rtf.js'te desteklenmiyor (satır içi metne dönüşüyor).
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).
