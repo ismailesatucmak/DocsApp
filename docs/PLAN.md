@@ -175,6 +175,19 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
   - docx-editor sayfaları sanallaştırıyor → belge içi arama yalnız çizilmiş sayfaları görür.
 - Sonraki: Excel düzenleme (yalnız hücre değeri, kopya olarak kaydet).
 
+### Faz 5 sonuçları (2026-10-18) — Eski/OpenDocument formatlar TAMAMLANDI (v0.6.0)
+| Format | Motor | Lisans | Not |
+|---|---|---|---|
+| DOC | `@file-viewer/doc` 3.2.1 | MIT | Ekrana akan sayfa; gövde görselleri var, üst/alt bilgi çizilmez |
+| RTF | `rtf.js` 3.0.9 | MIT | WMF/EMF görseller; Word'ün ikili görsel yedeği atlanır |
+| ODT | `odf-kit/reader` 0.14.4 | Apache 2.0 | `odtToHtml` + DOMPurify |
+| ODP | kendi ayrıştırıcımız (`web/src/odp`) | — | Basitleştirilmiş görünüm: başlık, metin, görsel, tablo |
+| PPT | `@file-viewer/ppt` 0.3.6 (sabit) | Tescilli, ücretsiz + **filigran** | WASM + 16 MB zorunlu CJK font; dosyalar `public/vendor`'dan değiştirilmeden yüklenir |
+- DOC/RTF/ODT HTML'i DOMPurify'dan geçer (köprüyle aynı origin). PPT'de arama yok (çizim), Düzenle yalnız DOCX.
+- Release APK 11,1 → 26,4 MB (çoğu PPT fontu). Testler Office'in ürettiği örneklerle (`samples/make-office-samples.ps1`);
+  makinede gerçek eski dosya bulunamadı.
+- Öğrenilen: PowerShell 5.1, BOM'suz UTF-8 betikleri ANSI okur → COM'a giden Türkçe metin bozulur (betik BOM'lu kaydedildi).
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).

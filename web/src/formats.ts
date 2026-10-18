@@ -1,5 +1,16 @@
 export type FormatFamily = 'word' | 'sheet' | 'slides' | 'pdf' | 'text' | 'other'
-export type RendererId = 'docx' | 'sheet' | 'pptx' | 'pdf' | 'text' | 'unsupported'
+export type RendererId =
+  | 'docx'
+  | 'doc'
+  | 'rtf'
+  | 'odt'
+  | 'sheet'
+  | 'pptx'
+  | 'ppt'
+  | 'odp'
+  | 'pdf'
+  | 'text'
+  | 'unsupported'
 export type Theme = 'light' | 'dark'
 
 export interface FormatInfo {
@@ -16,16 +27,16 @@ export interface ViewerParams {
 
 const FORMATS: Readonly<Record<string, FormatInfo>> = {
   docx: { family: 'word', renderer: 'docx' },
-  doc: { family: 'word', renderer: 'unsupported' },
-  odt: { family: 'word', renderer: 'unsupported' },
-  rtf: { family: 'word', renderer: 'unsupported' },
+  doc: { family: 'word', renderer: 'doc' },
+  odt: { family: 'word', renderer: 'odt' },
+  rtf: { family: 'word', renderer: 'rtf' },
   xlsx: { family: 'sheet', renderer: 'sheet' },
   xls: { family: 'sheet', renderer: 'sheet' },
   ods: { family: 'sheet', renderer: 'sheet' },
   csv: { family: 'sheet', renderer: 'sheet' },
   pptx: { family: 'slides', renderer: 'pptx' },
-  ppt: { family: 'slides', renderer: 'unsupported' },
-  odp: { family: 'slides', renderer: 'unsupported' },
+  ppt: { family: 'slides', renderer: 'ppt' },
+  odp: { family: 'slides', renderer: 'odp' },
   pdf: { family: 'pdf', renderer: 'pdf' },
   txt: { family: 'text', renderer: 'text' },
   md: { family: 'text', renderer: 'text' },

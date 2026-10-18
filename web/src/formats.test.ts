@@ -10,9 +10,12 @@ describe('resolveFormat', () => {
     expect(resolveFormat('.PDF')).toEqual({ family: 'pdf', renderer: 'pdf' })
   })
 
-  it('marks legacy binary office formats as unsupported but keeps their family', () => {
-    expect(resolveFormat('doc')).toEqual({ family: 'word', renderer: 'unsupported' })
-    expect(resolveFormat('ppt')).toEqual({ family: 'slides', renderer: 'unsupported' })
+  it('routes legacy and OpenDocument formats to their own renderers', () => {
+    expect(resolveFormat('doc')).toEqual({ family: 'word', renderer: 'doc' })
+    expect(resolveFormat('rtf')).toEqual({ family: 'word', renderer: 'rtf' })
+    expect(resolveFormat('odt')).toEqual({ family: 'word', renderer: 'odt' })
+    expect(resolveFormat('ppt')).toEqual({ family: 'slides', renderer: 'ppt' })
+    expect(resolveFormat('odp')).toEqual({ family: 'slides', renderer: 'odp' })
   })
 
   it('routes legacy xls to the sheet renderer', () => {

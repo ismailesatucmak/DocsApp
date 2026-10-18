@@ -12,6 +12,7 @@ captures/
 web/node_modules/
 web/dist/
 web/public/pdfjs/
+web/public/vendor/
 
 # Generated viewer bundle (rebuilt from web/ with `npm run build`)
 app/src/main/assets/viewer/

@@ -12,6 +12,11 @@ const READY_TIMEOUT_MS = 20_000
 // Each renderer is its own chunk so opening one format never downloads another engine.
 const RENDERERS: Partial<Record<LoadedRenderer, React.LazyExoticComponent<ComponentType<RendererProps>>>> = {
   docx: lazy(() => import('./renderers/DocxRenderer')),
+  doc: lazy(() => import('./renderers/DocRenderer')),
+  rtf: lazy(() => import('./renderers/RtfRenderer')),
+  odt: lazy(() => import('./renderers/OdtRenderer')),
+  ppt: lazy(() => import('./renderers/LegacyPptRenderer')),
+  odp: lazy(() => import('./renderers/OdpRenderer')),
   sheet: lazy(() => import('./renderers/SheetRenderer')),
   pdf: lazy(() => import('./renderers/PdfRenderer')),
   pptx: lazy(() => import('./renderers/PptxRenderer')),

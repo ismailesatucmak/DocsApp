@@ -12,7 +12,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.rounded.Search
-import dev.docsapp.document.FileFamily
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -63,6 +62,8 @@ import dev.docsapp.ui.components.FileTypeBadge
 import dev.docsapp.ui.components.MessageState
 import dev.docsapp.ui.openWithOtherApp
 import dev.docsapp.ui.shareDocument
+
+private val IMAGE_ONLY_EXTENSIONS = setOf("pdf", "ppt")
 
 @Composable
 fun ViewerScreen(onBack: () -> Unit, onOpenCopy: (Uri) -> Unit, viewModel: ViewerViewModel = viewModel()) {
@@ -117,8 +118,8 @@ fun ViewerScreen(onBack: () -> Unit, onOpenCopy: (Uri) -> Unit, viewModel: Viewe
                     onSaveCopy = { save(SaveTarget.Copy, AfterSave.Stay) },
                 )
                 else -> {
-                    // PDF pages are canvases without DOM text, so find-in-page cannot see them yet.
-                    val canFind = document != null && document.family != FileFamily.Pdf
+                    // PDF pages and legacy .ppt slides are painted images without DOM text; find-in-page cannot see them.
+                    val canFind = document != null && document.extension !in IMAGE_ONLY_EXTENSIONS
                     ViewerTopBar(
                         document = document,
                         onBack = onBack,
