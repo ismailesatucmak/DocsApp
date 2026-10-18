@@ -11,3 +11,9 @@ gradlew text eol=lf
 *.pptx binary
 *.pdf binary
 *.apk binary
+*.rtf binary
+*.doc binary
+*.ppt binary
+*.odt binary
+*.odp binary
+*.xls binary
