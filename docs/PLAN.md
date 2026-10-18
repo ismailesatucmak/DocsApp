@@ -198,6 +198,8 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
   Önekli ad alanlı (`<x:c>`) sayfalar salt okunur.
 - Doğrulama: Excel COM ile gerçek kitap (₺ biçimi, tablo, koşullu biçim, doğrulama, ad, yorum, gizli sayfa, grafik) → açılıyor,
   farklar yalnız düzenlenen hücre + bağımlı formüller; emülatörde gerçek Gboard ile düzenle/kaydet/kopya; 20 bin satırda kayıt ≈3 sn.
+- Kutuda kalan (Enter'a basılmamış) değer kaydet/bitir/geri iletişim kutusunda önce uygulanır ve kaydedilmemiş sayılır.
+  Word yeniden test edildi (üzerine + kopya, Word'de açılıyor).
 - Sınırlama: uygulama formülleri yeniden hesaplamaz; düzenlemeden sonra (ve yeniden açınca) formül sonuçları eski görünür,
   Excel açınca günceller (düzenleme çubuğunda uyarı var). CSV/XLS/ODS düzenleme yok. Sadece görüntülenen 2000 satır × 100 sütun düzenlenebilir.
 - Öğrenilen: `tsc -b` `src/` içine `.js` üretir ve Vite `.tsx` yerine onları çözümler → eski kod paketlenir. Tür denetimi `npm run typecheck`.

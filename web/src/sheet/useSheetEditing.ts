@@ -88,6 +88,8 @@ export function useSheetEditing({ bytes, excel, sheet }: Options) {
   const committedRef = useRef<WorkbookEdits>(new Map())
   const baseRef = useRef(bytes)
   const producedRef = useRef<{ bytes: Uint8Array; edits: WorkbookEdits } | null>(null)
+  // Commits text still in the edit box; the view registers it so a save never misses a typed value.
+  const flushRef = useRef<() => void>(() => {})
   const dirtyRef = useRef(false)
   const editable = excel !== undefined
 
@@ -113,6 +115,7 @@ export function useSheetEditing({ bytes, excel, sheet }: Options) {
     if (!editable) return
     return registerViewerApi({
       setEditing: (on) => {
+        if (!on) flushRef.current()
         setEditing(on)
         if (!on) setPosition(null)
         postEvent({ type: 'editing', editing: on })
@@ -120,6 +123,7 @@ export function useSheetEditing({ bytes, excel, sheet }: Options) {
       requestSave: () => {
         try {
           const started = performance.now()
+          flushRef.current()
           const edits = editsRef.current
           const output = patchWorkbook(baseRef.current, edits)
           mark(`xlsx patched ${output.byteLength}B in ${Math.round(performance.now() - started)}ms`)
@@ -205,5 +209,11 @@ export function useSheetEditing({ bytes, excel, sheet }: Options) {
     [selected, sheetName, cellAt, valueAt, setDirty],
   )
 
-  return { editable, editing, overrides, selected, select: setPosition, commit }
+  /** A typed but uncommitted value counts as an unsaved change (save button, leave dialog). */
+  const setDraftChanged = useCallback(
+    (changed: boolean) => setDirty(changed || editsRef.current.size > 0),
+    [setDirty],
+  )
+
+  return { editable, editing, overrides, selected, select: setPosition, commit, flushRef, setDraftChanged }
 }

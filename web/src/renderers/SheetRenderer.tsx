@@ -181,7 +181,11 @@ function SheetView({ bytes, parsed }: { bytes: Uint8Array; parsed: ParsedWorkboo
   const [active, setActive] = useState(0)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const sheet = parsed.sheets[Math.min(active, parsed.sheets.length - 1)]
-  const { editing, overrides, selected, select, commit } = useSheetEditing({ bytes, excel: parsed.excel, sheet })
+  const { editing, overrides, selected, select, commit, flushRef, setDraftChanged } = useSheetEditing({
+    bytes,
+    excel: parsed.excel,
+    sheet,
+  })
   // The draft belongs to one cell; a new selection starts from that cell's value in the same render,
   // so the edit box can select it on focus.
   const [typed, setTyped] = useState<{ key: string; text: string } | null>(null)
@@ -194,6 +198,13 @@ function SheetView({ bytes, parsed }: { bytes: Uint8Array; parsed: ParsedWorkboo
     if (selected && !selected.lockedReason && draft !== selected.initial) commit(draft)
     setTyped(null)
   }, [selected, draft, commit])
+
+  // Saving or finishing editing first takes what is still in the edit box.
+  useEffect(() => {
+    flushRef.current = commitDraft
+  }, [flushRef, commitDraft])
+  const draftChanged = !!selected && !selected.lockedReason && draft !== selected.initial
+  useEffect(() => setDraftChanged(draftChanged), [draftChanged, setDraftChanged])
 
   // ✕ and Escape drop what was typed into the cell.
   const cancel = useCallback(() => {
@@ -218,7 +229,9 @@ function SheetView({ bytes, parsed }: { bytes: Uint8Array; parsed: ParsedWorkboo
     [commitDraft, selected, select, sheet.rows.length],
   )
 
-  const notice = truncationNotice(sheet)
+  const notice =
+    truncationNotice(sheet) ??
+    (parsed.staleFormulas && sheet.hasFormulas ? 'Formül sonuçları eski olabilir; dosya Excel\'de açılınca güncellenir.' : null)
   const edited = overrides.get(sheet.name)
   const hasEdits = [...overrides.values()].some((rows) => rows.size > 0)
   return (
