@@ -1,0 +1,81 @@
+diff --git a/node_modules/@aiden0z/pptx-renderer/dist/aiden0z-pptx-renderer.es.js b/node_modules/@aiden0z/pptx-renderer/dist/aiden0z-pptx-renderer.es.js
+index 969a042..8beb487 100644
+--- a/node_modules/@aiden0z/pptx-renderer/dist/aiden0z-pptx-renderer.es.js
++++ b/node_modules/@aiden0z/pptx-renderer/dist/aiden0z-pptx-renderer.es.js
+@@ -4430,7 +4430,7 @@ function Au(e, t, n, i, a) {
+     const de = X.fontSize ?? 12;
+     if (P.style.fontSize = `${de * u}pt`, !ne) {
+       const q = X.fontFamilyStack ?? X.fontFamily;
+-      q && (P.style.fontFamily = si(q));
++      q && (P.style.fontFamily = si(q), docsappFontLineHeight(P, q));
+     }
+     const ue = (a == null ? void 0 : a.trimOuterParagraphSpacing) && E === f, ee = (a == null ? void 0 : a.trimOuterParagraphSpacing) && E === k;
+     ue ? P.style.marginTop = "0px" : G.spaceBefore !== void 0 ? P.style.marginTop = `${G.spaceBefore}pt` : G.spaceBeforePct !== void 0 && (P.style.marginTop = `${td(G.spaceBeforePct, de)}pt`), ee ? P.style.marginBottom = "0px" : G.spaceAfter !== void 0 ? P.style.marginBottom = `${G.spaceAfter}pt` : G.spaceAfterPct !== void 0 && (P.style.marginBottom = `${td(G.spaceAfterPct, de)}pt`);
+@@ -44374,7 +44374,7 @@ function uk(e, t) {
+           kt || (n.style.visibility = "hidden", Ht.appendChild(n));
+           const mn = I.style.justifyContent, Dn = I.style.whiteSpace;
+           I.style.justifyContent = "flex-start";
+-          const Rt = I.clientWidth, mt = I.clientHeight, tn = I.scrollHeight, pn = I.scrollWidth;
++          const Rt = I.clientWidth, mt = I.clientHeight, tn = docsappTextHeight(I), pn = I.scrollWidth;
+           let nn = pn, Wt = tn;
+           const hn = Rt > 0 && pn <= Rt + Ir, On = Ie ? x0 : y0, Ze = mt > 0 && (tn <= mt || !Ye && hn && tn <= mt * On), fn = Rt > 0 && mt > 0 && hn && Ze, Nn = Ne && !oe && !Ye && hn && Ze && tn > mt && mt > 0, Kn = Ve && hn && tn > mt && mt > 0, Qn = !Ae && !qt && !fn && !(oe && !Ne && Ue !== "none" && hn) && (!hn || Ie || Ve || _t || qe);
+           let Jn = !1;
+@@ -45263,8 +45263,58 @@ function d1(e, t) {
+   const r = document.createElement("div");
+   r.textContent = `Unsupported format: ${n}`, i.appendChild(a), i.appendChild(r), e.appendChild(i);
+ }
++// DocsApp patch: EMF pictures (bitmap/PDF previews) skipped the blip effects that lo() applies to other
++// pictures, so a duotone or grayscale picture showed in full colour. Apply them once the preview mounts.
++function docsappEmfBlipEffects(node, ctx, container) {
++  const blip = node.source.child("blipFill").child("blip");
++  if (blip.allChildren().length === 0) return;
++  const apply = (img) => {
++    blip.child("grayscl").exists() && Io(img, "grayscale(1)");
++    const duotone = blip.child("duotone");
++    duotone.exists() && m1(duotone, ctx, img);
++    const lum = blip.child("lum");
++    lum.exists() && p1(lum, img, ctx.signal);
++    const biLevel = blip.child("biLevel");
++    biLevel.exists() && h1(biLevel, img, ctx.signal);
++  };
++  const existing = container.querySelector("img");
++  if (existing) return apply(existing);
++  const observer = new MutationObserver(() => {
++    const img = container.querySelector("img");
++    if (img) {
++      observer.disconnect();
++      apply(img);
++    }
++  });
++  observer.observe(container, { childList: true });
++}
++// DocsApp patch: percentage line spacing was always scaled by Qa (1.19, an average font's line box), while
++// PowerPoint uses the paragraph font's own line box. With Tw Cen MT (1.0889) lines came out 9% too tall, the
++// text overflowed its box and autofit shrank it. Rescale to the font's box for the Office fonts we know.
++const DOCSAPP_LINE_BOX = {
++  "tw cen mt": 1.0889, "tw cen mt condensed": 1.0684, "calibri": 1.2207, "calibri light": 1.2207,
++  "aptos": 1.2207, "aptos display": 1.2207, "arial": 1.1497, "times new roman": 1.1497, "cambria": 1.1719,
++};
++function docsappFontLineHeight(paragraph, family) {
++  const name = String(family).split(",")[0].trim().replace(/^["']|["']$/g, "").toLowerCase();
++  const box = DOCSAPP_LINE_BOX[name];
++  const value = paragraph.style.lineHeight;
++  if (!box || !value || !/^[0-9.]+$/.test(value)) return;
++  paragraph.style.lineHeight = (parseFloat(value) * box / Qa).toFixed(3);
++}
++// DocsApp patch: for normAutofit boxes PowerPoint shows the text at the scale it stored (fontScale, 100% when
++// absent) and never shrinks it again on open; text past the box stays visible. The renderer shrank such boxes
++// a second time (a 100% box to ~65%, a 92.5% one to ~81%). Report a height that never exceeds the box so no
++// extra shrink happens, and let any real overflow show as PowerPoint does.
++function docsappTextHeight(box) {
++  const height = box.scrollHeight;
++  // Both axes: "hidden" on one axis would turn a "visible" other axis into a scrollbar.
++  if (height > box.clientHeight) box.style.overflow = "visible";
++  return Math.min(height, box.clientHeight);
++}
+ function s1(e, t, n, i, a) {
+   const r = $k(e);
++  docsappEmfBlipEffects(t, n, i);
+   switch (r.type) {
+     case "pdf":
+       return u1(r.data, i, t, n, a);

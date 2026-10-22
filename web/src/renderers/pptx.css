@@ -10,17 +10,3 @@
   padding: 12px 12px 32px;
   overscroll-behavior: contain;
 }
-
-/* pptx-preview's list mode stacks slides; give each one a card edge and breathing room. */
-.pptx__host .pptx-preview-slide-wrapper {
-  margin: 0 auto 12px !important;
-  border-radius: 4px;
-  overflow: hidden;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--outline);
-}
-
-.pptx__host .pptx-preview-wrapper {
-  background: transparent !important;
-  height: auto !important;
-  overflow: visible !important;
-}

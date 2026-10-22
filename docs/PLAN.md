@@ -230,6 +230,18 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
   Sayfa genişliği artık sabit genişlikli içerikten (tablo/görsel) seçiliyor: dikey A4'e sığıyorsa dikey, değilse yatay A4,
   o da yetmezse içerik kadar (`flow/pageSize.ts`). Metin her genişliğe akabildiği için ölçüme katılmıyor.
 
+### v0.8.0 (2026-10-22) — Yeni PPTX motoru
+- Kullanıcı sunumu (ds_lec01_giris.pptx, 23 slayt): görseller yok, yerler bozuk, metin kayıyordu. pptx-preview EMF görselleri,
+  büyük harf başlıkları, düzen süslerini ve desen dolgularını çizmiyordu.
+- Karar: `@aiden0z/pptx-renderer` 1.4.0 (Apache-2.0, PowerPoint çıktısıyla görsel regresyon testli). EMF içindeki bitmap/PDF
+  önizlemeleri pdf.js ile çiziliyor; slaytlar kaydırdıkça yükleniyor; dış medya engelli. Bonus: pptxgenjs örneği artık açılıyor.
+- Yerel yamalar (`web/patches`, patch-package): EMF görsellere duotone/gri efektleri; yüzdeli satır aralığında sabit 1,19 yerine
+  yazı tipinin Office satır kutusu; normAutofit kutularında kayıtlı fontScale'e güven (ikinci küçültme yok, taşma görünür).
+- Yazı tipleri: "Tw Cen MT" ve "Tw Cen MT Condensed" için ölçü-uyumlu yedekler (`make-metric-fonts.py twcen`; Tw Cen'de ğ/Ğ/İ yok,
+  temel harf genişliği). Sunumda geçen Aptos/Tw Cen/Calibri/Arial/Times/Cambria için yedekler yalnızca gerekince yüklenir.
+- Wingdings/Wingdings 3/Symbol madde işaretleri Unicode'a çevriliyor (Ø→➢ vb.); işaret girintiden genişse ilk satır itiliyor.
+- Doğrulama: PowerPoint COM ile slayt PNG'leri ↔ tarayıcı ve emülatör. APK +0,3 MB.
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).

@@ -1,53 +1,77 @@
 import { useEffect, useRef, useState } from 'react'
-import { init } from 'pptx-preview'
+import { PptxViewer, RECOMMENDED_ZIP_LIMITS } from '@aiden0z/pptx-renderer'
+import pdfModuleUrl from 'pdfjs-dist/build/pdf.min.mjs?url'
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { StatusView } from '../components/StatusView'
+import { latinFontsInPptx, OFFICE_SUBSTITUTES } from '../fonts/officeFonts'
 import { mark } from '../timing'
+import { fixSlideSymbols } from './pptx/symbolFonts'
 import type { RendererProps } from './types'
 import './pptx.css'
 
-const SIDE_PADDING_PX = 12
-const DEFAULT_ASPECT = 9 / 16
+/** Bundled stand-ins for the Office fonts this deck names; Android has none of them. */
+function fontFacesFor(bytes: Uint8Array) {
+  return [...latinFontsInPptx(bytes)].flatMap((family) =>
+    (OFFICE_SUBSTITUTES[family] ?? []).map(({ url, weight, style }) => ({
+      family,
+      source: `url(${url})`,
+      descriptors: { weight, style },
+    })),
+  )
+}
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
 }
 
+/**
+ * PPTX via @aiden0z/pptx-renderer (Apache-2.0), checked against PowerPoint exports. It replaced pptx-preview,
+ * which dropped EMF pictures, all-caps text, layout decorations and pattern fills. EMF files with an
+ * embedded bitmap or PDF preview render through the bundled pdf.js; Office fonts get metric-compatible
+ * stand-ins. Slides mount as they scroll into view.
+ */
 export default function PptxRenderer({ bytes, onReady }: RendererProps) {
+  const scrollerRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     const host = hostRef.current
-    if (!host) return
-    let cancelled = false
-    let previewer: ReturnType<typeof init> | undefined
-    const width = Math.max(200, window.innerWidth - SIDE_PADDING_PX * 2)
+    const scroller = scrollerRef.current
+    if (!host || !scroller) return
+    const abort = new AbortController()
+    let viewer: PptxViewer | undefined
 
-    const run = async () => {
-      // Read slide dimensions first so slides are rendered at their real aspect ratio (4:3 or 16:9).
-      const probeHost = document.createElement('div')
-      const probe = init(probeHost, { mode: 'list', width, height: Math.round(width * DEFAULT_ASPECT) })
-      const pptx = await probe.load(toArrayBuffer(bytes))
-      probe.destroy()
-      const aspect = pptx.width && pptx.height ? pptx.height / pptx.width : DEFAULT_ASPECT
-      if (cancelled) return
-      previewer = init(host, { mode: 'list', width, height: Math.round(width * aspect) })
-      await previewer.preview(toArrayBuffer(bytes))
-      mark(`pptx rendered (${previewer.slideCount} slides)`)
-      // pptx-preview swallows parse errors internally and just yields no slides.
-      if (previewer.slideCount === 0) throw new Error('no slides parsed')
-    }
-
-    run()
-      .then(() => !cancelled && onReady())
-      .catch(() => {
-        if (cancelled) return
+    PptxViewer.open(toArrayBuffer(bytes), host, {
+      zipLimits: RECOMMENDED_ZIP_LIMITS,
+      fitMode: 'contain',
+      scrollContainer: scroller,
+      lazyMedia: true,
+      lazySlides: true,
+      listOptions: { windowed: true, initialSlides: 3, batchSize: 4 },
+      pdfjs: { moduleUrl: pdfModuleUrl, workerUrl: pdfWorkerUrl },
+      fontFaces: fontFacesFor(bytes),
+      onSlideRendered: (_index, element) => fixSlideSymbols(element),
+      // Offline viewer: never fetch media linked from the internet.
+      externalMedia: 'block',
+      signal: abort.signal,
+    })
+      .then((opened) => {
+        viewer = opened
+        if (abort.signal.aborted) return opened.destroy()
+        mark(`pptx rendered (${opened.slideCount} slides)`)
+        if (opened.slideCount === 0) throw new Error('no slides parsed')
+        onReady()
+      })
+      .catch((error: unknown) => {
+        if (abort.signal.aborted) return
+        console.error('pptx render failed', error)
         setFailed(true)
         onReady()
       })
     return () => {
-      cancelled = true
-      previewer?.destroy()
+      abort.abort()
+      viewer?.destroy()
     }
   }, [bytes, onReady])
 
@@ -56,7 +80,7 @@ export default function PptxRenderer({ bytes, onReady }: RendererProps) {
   }
   return (
     <div className="renderer pptx">
-      <div className="pptx__scroller">
+      <div className="pptx__scroller" ref={scrollerRef}>
         <div ref={hostRef} className="pptx__host" />
       </div>
     </div>

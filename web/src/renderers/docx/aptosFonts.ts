@@ -1,17 +1,17 @@
-import regular from './fonts/DocsAppMetricSans-Regular.ttf?url'
-import bold from './fonts/DocsAppMetricSans-Bold.ttf?url'
-import italic from './fonts/DocsAppMetricSans-Italic.ttf?url'
-import boldItalic from './fonts/DocsAppMetricSans-BoldItalic.ttf?url'
-import displayRegular from './fonts/DocsAppMetricSansDisplay-Regular.ttf?url'
-import displayBold from './fonts/DocsAppMetricSansDisplay-Bold.ttf?url'
-import displayItalic from './fonts/DocsAppMetricSansDisplay-Italic.ttf?url'
-import displayBoldItalic from './fonts/DocsAppMetricSansDisplay-BoldItalic.ttf?url'
+import regular from '../../fonts/DocsAppMetricSans-Regular.ttf?url'
+import bold from '../../fonts/DocsAppMetricSans-Bold.ttf?url'
+import italic from '../../fonts/DocsAppMetricSans-Italic.ttf?url'
+import boldItalic from '../../fonts/DocsAppMetricSans-BoldItalic.ttf?url'
+import displayRegular from '../../fonts/DocsAppMetricSansDisplay-Regular.ttf?url'
+import displayBold from '../../fonts/DocsAppMetricSansDisplay-Bold.ttf?url'
+import displayItalic from '../../fonts/DocsAppMetricSansDisplay-Italic.ttf?url'
+import displayBoldItalic from '../../fonts/DocsAppMetricSansDisplay-BoldItalic.ttf?url'
 
 /**
  * Aptos (Word's default since 2023) is proprietary, so Android has no copy. The editor fell back to
  * Carlito, which is ~6% narrower and has shorter lines, so pages held more text than in Word and
  * content from the top of a page moved up to the previous one. "DocsApp Metric Sans" is Liberation Sans
- * re-spaced to Aptos's advance widths, with the line box Word uses for Aptos (scripts/make-aptos-metrics.py).
+ * re-spaced to Aptos's advance widths, with the line box Word uses for Aptos (scripts/make-metric-fonts.py).
  */
 
 type Style = 'normal' | 'italic'
