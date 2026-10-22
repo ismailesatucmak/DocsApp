@@ -9,6 +9,7 @@ import dev.docsapp.library.DocumentActions
 import dev.docsapp.library.DocumentItem
 import dev.docsapp.library.DocumentQuery
 import dev.docsapp.library.DocumentScanner
+import dev.docsapp.library.Folder
 import dev.docsapp.library.RecentEntry
 import dev.docsapp.library.SortOrder
 import dev.docsapp.library.StorageAccess
@@ -27,7 +28,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class HomeTab { Documents, Recents, Favorites }
+enum class HomeTab { Documents, Recents, Favorites, Folders }
 
 data class HomeUiState(
     val hasStorageAccess: Boolean = false,
@@ -39,8 +40,16 @@ data class HomeUiState(
     val totalCount: Int = 0,
     val recents: List<RecentEntry> = emptyList(),
     val favorites: List<RecentEntry> = emptyList(),
+    val folders: List<Folder> = emptyList(),
+    /** The folder shown in the "Klasörler" tab, or null for the folder list. */
+    val openFolder: Folder? = null,
+    /** URIs picked in the "Belgeler" list (long press); non-empty means selection mode. */
+    val selection: Set<String> = emptySet(),
+    /** All scanned documents, unfiltered: the "add files" picker searches them itself. */
+    val allDocuments: List<DocumentItem> = emptyList(),
 ) {
     val favoriteUris: Set<String> = favorites.mapTo(HashSet()) { it.uri }
+    val selecting: Boolean get() = selection.isNotEmpty()
 }
 
 private data class LibraryState(
@@ -49,6 +58,8 @@ private data class LibraryState(
     val all: List<DocumentItem> = emptyList(),
     val tab: HomeTab = HomeTab.Documents,
     val query: DocumentQuery = DocumentQuery(),
+    val openFolderId: String? = null,
+    val selection: Set<String> = emptySet(),
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
@@ -62,7 +73,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /** One-shot snackbar messages. */
     val messages: Flow<String> = _messages.receiveAsFlow()
 
-    val state: StateFlow<HomeUiState> = combine(library, store.recents, store.favorites) { lib, recents, favorites ->
+    val state: StateFlow<HomeUiState> = combine(library, store.recents, store.favorites, store.folders) {
+            lib, recents, favorites, folders ->
         HomeUiState(
             hasStorageAccess = lib.hasStorageAccess,
             isScanning = lib.isScanning,
@@ -73,6 +85,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             totalCount = lib.all.size,
             recents = recents,
             favorites = favorites,
+            folders = folders,
+            openFolder = folders.firstOrNull { it.id == lib.openFolderId },
+            selection = lib.selection,
+            allDocuments = lib.all,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
 
@@ -88,7 +104,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun selectTab(tab: HomeTab) = library.update { it.copy(tab = tab) }
+    fun selectTab(tab: HomeTab) = library.update { it.copy(tab = tab, selection = emptySet()) }
     fun search(text: String) = library.update { it.copy(query = it.query.copy(text = text)) }
     fun filter(family: FileFamily?) = library.update { it.copy(query = it.query.copy(family = family)) }
     fun sort(order: SortOrder) = library.update { it.copy(query = it.query.copy(sort = order)) }
@@ -116,6 +132,54 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 updateAll { all -> all.filterNot { it.uri == item.uri } }
             }
             _messages.send(if (ok) "Silindi: ${item.name}" else "Dosya silinemedi")
+        }
+    }
+
+    // Selection in the "Belgeler" list.
+    fun toggleSelection(uri: String) = library.update {
+        it.copy(selection = if (uri in it.selection) it.selection - uri else it.selection + uri)
+    }
+
+    fun clearSelection() = library.update { it.copy(selection = emptySet()) }
+
+    // Folders.
+    fun openFolder(id: String) = library.update { it.copy(tab = HomeTab.Folders, openFolderId = id) }
+    fun closeFolder() = library.update { it.copy(openFolderId = null) }
+
+    fun createFolder(name: String, initial: List<RecentEntry> = emptyList(), open: Boolean = true) {
+        viewModelScope.launch {
+            val id = store.createFolder(name)
+            if (initial.isNotEmpty()) store.addToFolder(id, initial)
+            if (open) openFolder(id)
+            _messages.send("Klasör oluşturuldu: ${name.trim()}")
+        }
+    }
+
+    fun addToFolder(folder: Folder, entries: List<RecentEntry>) {
+        if (entries.isEmpty()) return
+        viewModelScope.launch {
+            val known = folder.entries.mapTo(HashSet()) { it.uri }
+            val added = entries.count { it.uri !in known }
+            store.addToFolder(folder.id, entries)
+            _messages.send(
+                if (added == 0) "Seçilenler zaten \"${folder.name}\" klasöründe" else "$added dosya \"${folder.name}\" klasörüne eklendi",
+            )
+        }
+    }
+
+    fun removeFromFolder(folder: Folder, entry: RecentEntry) {
+        viewModelScope.launch { store.removeFromFolder(folder.id, entry.uri) }
+    }
+
+    fun renameFolder(folder: Folder, name: String) {
+        viewModelScope.launch { store.renameFolder(folder.id, name) }
+    }
+
+    fun deleteFolder(folder: Folder) {
+        viewModelScope.launch {
+            store.deleteFolder(folder.id)
+            closeFolder()
+            _messages.send("Klasör silindi: ${folder.name} (dosyalar telefonda duruyor)")
         }
     }
 

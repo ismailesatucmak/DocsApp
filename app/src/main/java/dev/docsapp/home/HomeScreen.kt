@@ -7,17 +7,26 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -25,7 +34,9 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,19 +44,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.docsapp.R
 import dev.docsapp.document.SUPPORTED_MIME_TYPES
+import dev.docsapp.home.components.AddToFolderSheet
 import dev.docsapp.home.components.DeleteDialog
+import dev.docsapp.home.components.DeleteFolderDialog
+import dev.docsapp.home.components.FolderNameDialog
+import dev.docsapp.home.components.PickDocumentsSheet
 import dev.docsapp.home.components.RenameDialog
 import dev.docsapp.library.DocumentItem
+import dev.docsapp.library.Folder
+import dev.docsapp.library.RecentEntry
 import dev.docsapp.library.StorageAccess
 
 @Composable
@@ -55,14 +74,16 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
     val snackbar = remember { SnackbarHostState() }
     var renaming by remember { mutableStateOf<DocumentItem?>(null) }
     var deleting by remember { mutableStateOf<DocumentItem?>(null) }
+    var folderDialog by remember { mutableStateOf<FolderDialog?>(null) }
     val focusManager = LocalFocusManager.current
     val closeDialogs = {
         renaming = null
         deleting = null
+        folderDialog = null
     }
     // When a dialog window closes, the activity window regains focus and may hand it (and the keyboard) to the
     // search field. Clear it once the dialog is gone, a frame later, after window focus has settled.
-    val dialogOpen = renaming != null || deleting != null
+    val dialogOpen = renaming != null || deleting != null || folderDialog != null
     LaunchedEffect(dialogOpen) {
         if (!dialogOpen) {
             withFrameNanos { }
@@ -100,14 +121,25 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
         // The bottom bar consumes navigation insets itself; content only needs the status bar.
         contentWindowInsets = WindowInsets.statusBars,
         snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            if (state.selecting) {
+                SelectionBar(
+                    count = state.selection.size,
+                    onClear = viewModel::clearSelection,
+                    onAddToFolder = { folderDialog = FolderDialog.AddTo(state.selectedEntries(), fromSelection = true) },
+                )
+            }
+        },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { picker.launch(SUPPORTED_MIME_TYPES) },
-                icon = { Icon(Icons.Rounded.FileOpen, contentDescription = null) },
-                text = { Text(stringResource(R.string.action_open_file)) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            )
+            val openFolder = state.openFolder
+            when {
+                state.selecting -> Unit
+                state.tab == HomeTab.Folders && openFolder != null ->
+                    HomeFab(Icons.Rounded.Add, R.string.folder_add_files) { folderDialog = FolderDialog.Pick(openFolder) }
+                state.tab == HomeTab.Folders ->
+                    HomeFab(Icons.Rounded.CreateNewFolder, R.string.folder_new) { folderDialog = FolderDialog.Create(emptyList()) }
+                else -> HomeFab(Icons.Rounded.FileOpen, R.string.action_open_file) { picker.launch(SUPPORTED_MIME_TYPES) }
+            }
         },
         bottomBar = { HomeNavigationBar(state.tab, viewModel::selectTab) },
     ) { padding ->
@@ -122,6 +154,7 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
                     onGrantAccess = grantAccess,
                     onRename = { renaming = it },
                     onDelete = { deleting = it },
+                    onAddToFolder = { folderDialog = FolderDialog.AddTo(listOf(it.toEntry())) },
                 )
                 HomeTab.Recents -> EntriesTab(
                     title = stringResource(R.string.tab_recents),
@@ -131,6 +164,7 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
                     emptyBody = stringResource(R.string.home_recents_empty),
                     onOpen = onOpenDocument,
                     onToggleFavorite = viewModel::toggleFavorite,
+                    onAddToFolder = { folderDialog = FolderDialog.AddTo(listOf(it)) },
                 )
                 HomeTab.Favorites -> EntriesTab(
                     title = stringResource(R.string.tab_favorites),
@@ -140,6 +174,17 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
                     emptyBody = stringResource(R.string.empty_favorites_body),
                     onOpen = onOpenDocument,
                     onToggleFavorite = viewModel::toggleFavorite,
+                    onAddToFolder = { folderDialog = FolderDialog.AddTo(listOf(it)) },
+                )
+                HomeTab.Folders -> FoldersTab(
+                    state = state,
+                    onOpenFolder = { viewModel.openFolder(it.id) },
+                    onCloseFolder = viewModel::closeFolder,
+                    onOpenDocument = onOpenDocument,
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onRemove = viewModel::removeFromFolder,
+                    onRenameFolder = { folderDialog = FolderDialog.Rename(it) },
+                    onDeleteFolder = { folderDialog = FolderDialog.Delete(it) },
                 )
             }
         }
@@ -159,6 +204,103 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
             onDismiss = closeDialogs,
         )
     }
+    FolderDialogHost(folderDialog, state, viewModel, onChange = { folderDialog = it })
+}
+
+/** Which folder window is open; [AddTo] and [Create] carry the files to put in the folder. */
+sealed interface FolderDialog {
+    data class AddTo(val entries: List<RecentEntry>, val fromSelection: Boolean = false) : FolderDialog
+    data class Create(val entries: List<RecentEntry>, val fromSelection: Boolean = false) : FolderDialog
+    data class Pick(val folder: Folder) : FolderDialog
+    data class Rename(val folder: Folder) : FolderDialog
+    data class Delete(val folder: Folder) : FolderDialog
+}
+
+@Composable
+private fun FolderDialogHost(
+    dialog: FolderDialog?,
+    state: HomeUiState,
+    viewModel: HomeViewModel,
+    onChange: (FolderDialog?) -> Unit,
+) {
+    val close = { onChange(null) }
+    when (dialog) {
+        null -> Unit
+        is FolderDialog.AddTo -> AddToFolderSheet(
+            folders = state.folders,
+            onPick = { folder ->
+                close()
+                if (dialog.fromSelection) viewModel.clearSelection()
+                viewModel.addToFolder(folder, dialog.entries)
+            },
+            onCreateNew = { onChange(FolderDialog.Create(dialog.entries, dialog.fromSelection)) },
+            onDismiss = close,
+        )
+        is FolderDialog.Create -> FolderNameDialog(
+            folders = state.folders,
+            onConfirm = { name ->
+                close()
+                if (dialog.fromSelection) viewModel.clearSelection()
+                viewModel.createFolder(name, dialog.entries)
+            },
+            onDismiss = close,
+        )
+        is FolderDialog.Pick -> PickDocumentsSheet(
+            folder = dialog.folder,
+            documents = state.allDocuments,
+            onAdd = { picked -> close(); viewModel.addToFolder(dialog.folder, picked.map { it.toEntry() }) },
+            onDismiss = close,
+        )
+        is FolderDialog.Rename -> FolderNameDialog(
+            folders = state.folders,
+            renaming = dialog.folder,
+            onConfirm = { name -> close(); viewModel.renameFolder(dialog.folder, name) },
+            onDismiss = close,
+        )
+        is FolderDialog.Delete -> DeleteFolderDialog(
+            name = dialog.folder.name,
+            onConfirm = { close(); viewModel.deleteFolder(dialog.folder) },
+            onDismiss = close,
+        )
+    }
+}
+
+private fun HomeUiState.selectedEntries(): List<RecentEntry> =
+    allDocuments.filter { it.uri in selection }.map { it.toEntry() }
+
+@Composable
+private fun HomeFab(icon: ImageVector, label: Int, onClick: () -> Unit) {
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        icon = { Icon(icon, contentDescription = null) },
+        text = { Text(stringResource(label)) },
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+    )
+}
+
+/** Replaces the screen title while files are selected in "Belgeler". */
+@Composable
+private fun SelectionBar(count: Int, onClear: () -> Unit, onAddToFolder: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.statusBarsPadding()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onClear) {
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.selection_clear))
+            }
+            Text(
+                stringResource(R.string.selection_count, count),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f).padding(start = 8.dp),
+            )
+            TextButton(onClick = onAddToFolder) {
+                Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                Text(stringResource(R.string.action_add_to_folder))
+            }
+        }
+    }
 }
 
 @Composable
@@ -167,6 +309,7 @@ private fun HomeNavigationBar(current: HomeTab, onSelect: (HomeTab) -> Unit) {
         TabItem(HomeTab.Documents, current, Icons.Rounded.Description, R.string.tab_documents, onSelect)
         TabItem(HomeTab.Recents, current, Icons.Rounded.History, R.string.tab_recents, onSelect)
         TabItem(HomeTab.Favorites, current, Icons.Rounded.Star, R.string.tab_favorites, onSelect)
+        TabItem(HomeTab.Folders, current, Icons.Rounded.Folder, R.string.tab_folders, onSelect)
     }
 }
 

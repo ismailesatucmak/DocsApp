@@ -62,13 +62,15 @@ fun DocumentsTab(
     onGrantAccess: () -> Unit,
     onRename: (DocumentItem) -> Unit,
     onDelete: (DocumentItem) -> Unit,
+    onAddToFolder: (DocumentItem) -> Unit,
 ) {
     val context = LocalContext.current
     val now = remember { System.currentTimeMillis() }
     val browsing = state.query.text.isBlank() && state.query.family == null
 
-    // Back clears an active search/filter before leaving the app.
-    BackHandler(enabled = !browsing) {
+    // Back clears the selection first, then an active search/filter, before leaving the app.
+    BackHandler(enabled = state.selecting) { viewModel.clearSelection() }
+    BackHandler(enabled = !browsing && !state.selecting) {
         viewModel.search("")
         viewModel.filter(null)
     }
@@ -141,11 +143,15 @@ fun DocumentsTab(
                     extension = item.extension,
                     meta = "${formatSize(item.sizeBytes)} · ${formatDate(item.modifiedMillis)}",
                     isFavorite = item.uri in state.favoriteUris,
-                    onClick = { onOpen(uri) },
+                    // In selection mode a tap toggles the row; a long press starts the selection.
+                    onClick = { if (state.selecting) viewModel.toggleSelection(item.uri) else onOpen(uri) },
+                    onLongClick = { viewModel.toggleSelection(item.uri) },
+                    selected = if (state.selecting) item.uri in state.selection else null,
                     onToggleFavorite = { viewModel.toggleFavorite(item.toEntry()) },
                     actions = RowActions(
                         onShare = { context.shareDocument(uri) },
                         onOpenWith = { context.openWithOtherApp(uri) },
+                        onAddToFolder = { onAddToFolder(item) },
                         onRename = { onRename(item) },
                         onDelete = { onDelete(item) },
                     ),

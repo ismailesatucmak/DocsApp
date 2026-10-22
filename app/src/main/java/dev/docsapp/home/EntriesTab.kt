@@ -31,6 +31,7 @@ fun EntriesTab(
     emptyBody: String,
     onOpen: (Uri) -> Unit,
     onToggleFavorite: (RecentEntry) -> Unit,
+    onAddToFolder: (RecentEntry) -> Unit,
 ) {
     val context = LocalContext.current
     val now = remember { System.currentTimeMillis() }
@@ -54,6 +55,7 @@ fun EntriesTab(
                 actions = RowActions(
                     onShare = { context.shareDocument(uri) },
                     onOpenWith = { context.openWithOtherApp(uri) },
+                    onAddToFolder = { onAddToFolder(entry) },
                 ),
                 modifier = Modifier.animateItem(),
             )

@@ -82,4 +82,30 @@
 
     <string name="viewer_error_title">Dosya açılamadı</string>
     <string name="viewer_error_message">Dosya taşınmış, silinmiş ya da okuma izni kaldırılmış olabilir.</string>
+    <string name="tab_folders">Klasörler</string>
+    <string name="folders_title">Klasörler</string>
+    <string name="folders_empty_title">Henüz klasör yok</string>
+    <string name="folders_empty_body">Bir dersin ya da konunun dosyalarını bir arada tutmak için klasör oluştur. Dosyalar telefondaki yerinde kalır.</string>
+    <string name="folder_new">Yeni klasör</string>
+    <string name="folder_add_files">Dosya ekle</string>
+    <string name="folder_empty_title">Bu klasör boş</string>
+    <string name="folder_empty_body">\"Dosya ekle\" ile belgelerinden seç ya da Belgeler listesinde bir dosyaya basılı tutup klasöre ekle.</string>
+    <string name="folder_count">%1$d dosya</string>
+    <string name="folder_name_hint">Klasör adı</string>
+    <string name="folder_name_error_empty">Bir ad yaz</string>
+    <string name="folder_name_error_long">Ad en fazla 60 karakter olabilir</string>
+    <string name="folder_name_error_duplicate">Bu adda bir klasör zaten var</string>
+    <string name="folder_create">Oluştur</string>
+    <string name="folder_rename_title">Klasörü yeniden adlandır</string>
+    <string name="folder_delete_title">Klasör silinsin mi?</string>
+    <string name="folder_delete_body">\"%1$s\" klasörü silinecek. İçindeki dosyalar telefonundan silinmez.</string>
+    <string name="folder_remove">Klasörden çıkar</string>
+    <string name="action_add_to_folder">Klasöre ekle</string>
+    <string name="add_to_folder_title">Klasöre ekle</string>
+    <string name="add_to_folder_new">Yeni klasör oluştur</string>
+    <string name="pick_files_title">Dosya seç</string>
+    <string name="pick_files_add">Ekle (%1$d)</string>
+    <string name="pick_files_in_folder">Klasörde</string>
+    <string name="selection_count">%1$d seçildi</string>
+    <string name="selection_clear">Seçimi kaldır</string>
 </resources>

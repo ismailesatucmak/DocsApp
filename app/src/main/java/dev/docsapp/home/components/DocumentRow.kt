@@ -1,6 +1,8 @@
 package dev.docsapp.home.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,12 +12,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -29,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,10 +46,13 @@ import dev.docsapp.ui.components.FileTypeBadge
 data class RowActions(
     val onShare: () -> Unit,
     val onOpenWith: () -> Unit,
+    val onAddToFolder: (() -> Unit)? = null,
+    val onRemoveFromFolder: (() -> Unit)? = null,
     val onRename: (() -> Unit)? = null,
     val onDelete: (() -> Unit)? = null,
 )
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DocumentRow(
     name: String,
@@ -54,12 +63,17 @@ fun DocumentRow(
     onToggleFavorite: () -> Unit,
     actions: RowActions,
     modifier: Modifier = Modifier,
+    /** Null outside selection mode; otherwise whether this row is picked (a tap toggles it). */
+    selected: Boolean? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
+    val selecting = selected != null
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 72.dp)
-            .clickable(onClick = onClick)
+            .background(if (selected == true) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = 20.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -76,14 +90,19 @@ fun DocumentRow(
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
-        IconButton(onClick = onToggleFavorite) {
-            Icon(
-                imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                contentDescription = stringResource(if (isFavorite) R.string.favorite_remove else R.string.favorite_add),
-                tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (selecting) {
+            // The whole row toggles; the checkbox only shows the state (and reads it out to TalkBack).
+            Checkbox(checked = selected == true, onCheckedChange = null, modifier = Modifier.padding(end = 16.dp))
+        } else {
+            IconButton(onClick = onToggleFavorite) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                    contentDescription = stringResource(if (isFavorite) R.string.favorite_remove else R.string.favorite_add),
+                    tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            RowMenu(actions)
         }
-        RowMenu(actions)
     }
 }
 
@@ -97,6 +116,12 @@ private fun RowMenu(actions: RowActions) {
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             MenuItem(R.string.action_share, Icons.Rounded.IosShare) { open = false; actions.onShare() }
             MenuItem(R.string.action_open_with, Icons.AutoMirrored.Rounded.OpenInNew) { open = false; actions.onOpenWith() }
+            actions.onAddToFolder?.let { add ->
+                MenuItem(R.string.action_add_to_folder, Icons.Rounded.CreateNewFolder) { open = false; add() }
+            }
+            actions.onRemoveFromFolder?.let { remove ->
+                MenuItem(R.string.folder_remove, Icons.Rounded.FolderOff) { open = false; remove() }
+            }
             actions.onRename?.let { rename ->
                 MenuItem(R.string.action_rename, Icons.Rounded.DriveFileRenameOutline) { open = false; rename() }
             }

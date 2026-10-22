@@ -242,6 +242,16 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
 - Wingdings/Wingdings 3/Symbol madde işaretleri Unicode'a çevriliyor (Ø→➢ vb.); işaret girintiden genişse ilk satır itiliyor.
 - Doğrulama: PowerPoint COM ile slayt PNG'leri ↔ tarayıcı ve emülatör. APK +0,3 MB.
 
+### v0.9.0 (2026-10-22) — Klasörler
+- Kullanıcı isteği: bir dersin notlarını seçip klasöre koymak, açık klasöre dosya eklemek.
+- Karar: uygulama içi (sanal) klasörler. Dosyalar telefondaki yerinde kalır; klasör favoriler gibi URI listesi tutar
+  (DataStore "folders" JSON). Bir dosya birden çok klasörde olabilir; klasör silmek dosyaları silmez. Dosya silinir/
+  yeniden adlandırılırsa klasörlerden de düşer/güncellenir. Gerçek dizin taşıma reddedildi (MediaStore yazma izni, geri
+  alınamaz taşıma, diğer uygulamaların yollarını bozma riski).
+- Arayüz: alt gezinmeye "Klasörler" sekmesi; Belgeler'de uzun basınca çoklu seçim + "Klasöre ekle" (mevcut ya da yeni
+  klasör); satır menüsünde "Klasöre ekle"; klasör içinde "Dosya ekle" (aramalı çoklu seçim), "Klasörden çıkar",
+  yeniden adlandır, sil. `library/Folders.kt` saf fonksiyonları birim testli.
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).

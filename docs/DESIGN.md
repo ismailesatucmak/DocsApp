@@ -50,7 +50,12 @@ Renk tek başına gösterge değildir: rozet her zaman uzantıyı da yazar (`DOC
 - "Son açılanlar" yatay kartlar (rozet + ad + zaman).
 - Dosya listesi: rozet karo | ad (1 satır, ellipsis) + "boyut · tarih" | favori yıldızı.
 - FAB (genişletilmiş): "Dosya aç" → sistem dosya seçici.
-- Alt gezinme: Belgeler · Son · Favoriler.
+- Alt gezinme: Belgeler · Son · Favoriler · Klasörler.
+- Uzun basma → seçim modu: üstte "N seçildi" çubuğu ve "Klasöre ekle"; satırda yıldız/menü yerine onay kutusu, FAB gizli.
+
+**Klasörler**
+- Liste: klasör karosu (44dp, rozetlerle hizalı) + ad + "N dosya · zaman" + ok. FAB: "Yeni klasör".
+- Klasör içi: geri + menü (yeniden adlandır, sil), büyük başlık, dosya satırları (menüde "Klasörden çıkar"). FAB: "Dosya ekle".
 
 **Görüntüleyici**
 - Üst çubuk: geri, tür rozeti + dosya adı, aksiyonlar: ara · paylaş · menü (başka uygulamada aç, bilgi).
