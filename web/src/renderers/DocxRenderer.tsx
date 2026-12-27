@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { DocxEditor, useDocxEditor, useFonts } from '@docx-editor.dev/react'
 import { packagedFonts } from '@docx-editor.dev/fonts'
 import '@docx-editor.dev/core/styles/editor.css'
@@ -8,7 +8,9 @@ import { postDocument, postEvent, registerViewerApi } from '../editing/bridge'
 import { MobileToolbar } from './docx/MobileToolbar'
 import { aptosFonts } from './docx/aptosFonts'
 import { pageWidths } from './docx/pageWidths'
-import { PAGE_SELECTOR, useDocxZoom } from './docx/useDocxZoom'
+import { useDocxReader } from './docx/useDocxReader'
+import { PAGE_SELECTOR, SCROLLER_SELECTOR, useDocxZoom } from './docx/useDocxZoom'
+import { blockPosition, useReadingPosition } from '../reader/useReadingPosition'
 import type { RendererProps } from './types'
 
 const FIT_PAGE_WIDTH = { type: 'fit', fit: 'pageWidth' } as const
@@ -32,8 +34,19 @@ function whenFirstPagePainted(root: HTMLElement, done: () => void): () => void {
   }
 }
 
+interface HostBridgeProps {
+  setEditing: (on: boolean) => void
+  clearDirty: () => void
+  /** The first page is on screen. */
+  painted: boolean
+  rootRef: RefObject<HTMLDivElement | null>
+}
+
+const position = blockPosition(PAGE_SELECTOR)
+
 /** Lives inside the editor root so it can reach the editor instance for saving. */
-function HostBridge({ setEditing, clearDirty }: { setEditing: (on: boolean) => void; clearDirty: () => void }) {
+function HostBridge({ setEditing, clearDirty, painted, rootRef }: HostBridgeProps) {
+  useDocxReader(painted, rootRef)
   const editor = useDocxEditor()
   const editorRef = useRef(editor)
   editorRef.current = editor
@@ -78,6 +91,9 @@ export default function DocxRenderer({ bytes, onReady }: RendererProps) {
   const widths = useMemo(() => pageWidths(bytes), [bytes])
   const { zoom, start: startZoom } = useDocxZoom(rootRef, widths)
   const [editing, setEditing] = useState(false)
+  const [painted, setPainted] = useState(false)
+  const scrollerRef = useRef<HTMLElement | null>(null)
+  useReadingPosition(scrollerRef, painted, position)
   const editingRef = useRef(false)
   editingRef.current = editing
   const dirtyRef = useRef(false)
@@ -102,9 +118,14 @@ export default function DocxRenderer({ bytes, onReady }: RendererProps) {
     if (!root) return onReady()
     whenFirstPagePainted(root, () => {
       mark('docx first page painted')
+      const show = () => {
+        scrollerRef.current = root.querySelector<HTMLElement>(SCROLLER_SELECTOR)
+        setPainted(true)
+        onReady()
+      }
       // Keep the loading overlay up while a wider later section re-fits the zoom.
-      if (startZoom()) requestAnimationFrame(() => requestAnimationFrame(() => onReady()))
-      else onReady()
+      if (startZoom()) requestAnimationFrame(() => requestAnimationFrame(show))
+      else show()
     })
   }, [onReady, startZoom])
 
@@ -119,7 +140,7 @@ export default function DocxRenderer({ bytes, onReady }: RendererProps) {
         onReady={handleReady}
         onChange={handleChange}
       >
-        <HostBridge setEditing={setEditing} clearDirty={clearDirty} />
+        <HostBridge setEditing={setEditing} clearDirty={clearDirty} painted={painted} rootRef={rootRef} />
         <DocxEditor.Viewport>
           <DocxEditor.Content />
         </DocxEditor.Viewport>

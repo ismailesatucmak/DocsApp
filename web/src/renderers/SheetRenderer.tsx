@@ -6,10 +6,12 @@ import { MAX_COLS, type SheetModel } from '../sheet/sheetModel'
 import { parseWorkbook, type ParsedWorkbook } from '../sheet/parseWorkbook'
 import { useSheetEditing, type CellPosition } from '../sheet/useSheetEditing'
 import { mark } from '../timing'
-import { splitParts } from '../zoom/parts'
+import { partOf, splitParts } from '../zoom/parts'
 import { usePinchZoom } from '../zoom/usePinchZoom'
 import { CellEditBar } from './sheet/CellEditBar'
 import { SheetTable } from './sheet/SheetTable'
+import type { RowLocator } from './sheet/useRowWindow'
+import { printableRows, useSheetReader } from './sheet/useSheetReader'
 import type { RendererProps } from './types'
 import './sheet.css'
 
@@ -49,20 +51,21 @@ const rowRange = (chunks: readonly RowChunk[], total: number) => {
   return chunks.length ? `Satır ${number(chunks[0].start + 1)}–${number(chunks[chunks.length - 1].end)} / ${number(total)}` : ''
 }
 
+/** A sheet's rows in chunks, and the chunks in parts the browser can lay out. */
+function layoutOf(sheet: SheetModel) {
+  const chunks = chunkRows(sheet.rows.length, sheet.colWidths.length, sheet.rowSpans, (r) =>
+    sheet.hiddenRows?.has(r) ? 0 : Math.max(sheet.rowHeights?.[r] ?? 0, DEFAULT_ROW_PX),
+  )
+  return { chunks, parts: splitParts(chunks.map((chunk) => chunk.height)) }
+}
+
 function SheetView({ bytes, parsed }: { bytes: Uint8Array; parsed: ParsedWorkbook }) {
   const [active, setActive] = useState(0)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef<HTMLDivElement>(null)
   const sheet = parsed.sheets[Math.min(active, parsed.sheets.length - 1)]
-  const chunks = useMemo(
-    () =>
-      chunkRows(sheet.rows.length, sheet.colWidths.length, sheet.rowSpans, (r) =>
-        sheet.hiddenRows?.has(r) ? 0 : Math.max(sheet.rowHeights?.[r] ?? 0, DEFAULT_ROW_PX),
-      ),
-    [sheet],
-  )
-  const parts = useMemo(() => splitParts(chunks.map((chunk) => chunk.height)), [chunks])
+  const { chunks, parts } = useMemo(() => layoutOf(sheet), [sheet])
   const [part, setPart] = useState(0)
   const shownChunks = useMemo(() => chunks.slice(parts[part], parts[part + 1]), [chunks, parts, part])
   const changePart = (next: number) => {
@@ -76,6 +79,21 @@ function SheetView({ bytes, parsed }: { bytes: Uint8Array; parsed: ParsedWorkboo
     excel: parsed.excel,
     sheet,
   })
+  const locatorRef = useRef<RowLocator>(null)
+  const { printing } = useSheetReader({
+    sheets: parsed.sheets,
+    active,
+    edits: overrides,
+    scrollerRef,
+    showRow: (index, row) => {
+      const target = index === active ? { chunks, parts } : layoutOf(parsed.sheets[index])
+      setActive(index)
+      setPart(partOf(target.parts, Math.max(0, target.chunks.findIndex((chunk) => row < chunk.end))))
+    },
+    offsetOf: (row) => locatorRef.current?.offsetOf(row) ?? 0,
+  })
+  const printLimit = printableRows(sheet.colWidths.length)
+  const partRows = shownChunks.reduce((rows, chunk) => rows + chunk.end - chunk.start, 0)
   // The draft belongs to one cell; a new selection starts from that cell's value in the same render,
   // so the edit box can select it on focus.
   const [typed, setTyped] = useState<{ key: string; text: string } | null>(null)
@@ -131,6 +149,9 @@ function SheetView({ bytes, parsed }: { bytes: Uint8Array; parsed: ParsedWorkboo
           {notice}
         </p>
       )}
+      {printing && partRows > printLimit && (
+        <p className="print-note">Tablo uzun olduğu için yalnızca ilk {printLimit.toLocaleString('tr-TR')} satır yazdırıldı.</p>
+      )}
       <PartBar label={rowRange(shownChunks, sheet.rows.length)} part={part} count={parts.length} onChange={changePart} />
       <div className="sheet__scroller" ref={scrollerRef}>
         <div className="sheet__stage" ref={stageRef}>
@@ -143,6 +164,8 @@ function SheetView({ bytes, parsed }: { bytes: Uint8Array; parsed: ParsedWorkboo
               edited={edited}
               selected={editing ? selected : null}
               onCellTap={editing ? handleCellTap : undefined}
+              locatorRef={locatorRef}
+              drawRows={printing ? printLimit : undefined}
             />
           </div>
         </div>

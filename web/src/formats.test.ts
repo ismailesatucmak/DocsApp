@@ -30,11 +30,11 @@ describe('resolveFormat', () => {
 describe('parseViewerParams', () => {
   it('reads type, name and theme from the query string', () => {
     const params = parseViewerParams('?type=docx&name=Rapor%20v2.docx&theme=dark&debug=1')
-    expect(params).toEqual({ ext: 'docx', name: 'Rapor v2.docx', theme: 'dark', debug: true })
+    expect(params).toEqual({ ext: 'docx', name: 'Rapor v2.docx', theme: 'dark', debug: true, night: false })
   })
 
   it('falls back to light theme and empty values when params are missing', () => {
-    expect(parseViewerParams('')).toEqual({ ext: '', name: '', theme: 'light', debug: false })
+    expect(parseViewerParams('')).toEqual({ ext: '', name: '', theme: 'light', debug: false, night: false })
   })
 
   it('rejects unexpected theme values', () => {

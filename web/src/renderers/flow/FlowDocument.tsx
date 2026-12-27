@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { StatusView } from '../../components/StatusView'
 import { mark } from '../../timing'
+import { registerReader } from '../../reader/readerApi'
+import { blockPosition, useReadingPosition } from '../../reader/useReadingPosition'
 import { usePinchZoom } from '../../zoom/usePinchZoom'
 import { pageFor } from './pageSize'
 import './officeFonts.css'
@@ -13,6 +15,10 @@ interface FlowDocumentProps {
   label: string
   errorTitle: string
 }
+
+/** Everything is in the page already; the print styles only undo the app layout. */
+const printAsShown = { prepare: async () => ({ landscape: false }), finish: () => {} }
+const position = blockPosition('.flow__sheet')
 
 /** Widens the page (to landscape, or beyond) when the converted content is wider than portrait A4. */
 function fitPageToContent(sheet: HTMLDivElement) {
@@ -42,6 +48,24 @@ export function FlowDocument({ build, onReady, label, errorTitle }: FlowDocument
   const [built, setBuilt] = useState(false)
 
   usePinchZoom({ scrollerRef, stageRef, contentRef: sheetRef, layout: 'fit', layoutKey: built, blocks: '.flow__sheet' })
+
+  useReadingPosition(scrollerRef, built, position)
+
+  useEffect(() => {
+    const sheet = sheetRef.current
+    if (!built || !sheet) return
+    const landscape = parseFloat(sheet.style.width) > 800
+    const headings = [...sheet.querySelectorAll<HTMLElement>('h1, h2, h3, h4')].filter((el) => el.textContent?.trim())
+    const top = Math.min(...headings.map((el) => Number(el.tagName[1])))
+    return registerReader({
+      print: { ...printAsShown, prepare: async () => ({ landscape }) },
+      outline: headings.map((el) => ({
+        title: el.textContent!.trim(),
+        level: Number(el.tagName[1]) - top,
+        open: () => el.scrollIntoView({ block: 'start' }),
+      })),
+    })
+  }, [built])
 
   useEffect(() => {
     const sheet = sheetRef.current

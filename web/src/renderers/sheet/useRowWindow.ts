@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { chunkAt, chunkOffsets, type RowChunk } from '../../sheet/rowWindow'
 
 /** Rows are drawn this many screens beyond the visible ones, so a flick doesn't outrun them. */
@@ -9,10 +9,16 @@ const HEADER_PX = 24
 const zoomOf = (table: HTMLElement) => Number(table.parentElement?.style.getPropertyValue('zoom')) || 1
 
 /** Which rows to draw for the current scroll position, and the height of everything above and below them. */
+/** Lets the owner ask where a row is, without re-rendering on every measurement. */
+export interface RowLocator {
+  offsetOf(row: number): number
+}
+
 export function useRowWindow(
   chunks: readonly RowChunk[],
   scrollerRef: RefObject<HTMLElement | null>,
   tableRef: RefObject<HTMLTableElement | null>,
+  locatorRef?: RefObject<RowLocator | null>,
 ) {
   // Real heights of the chunks drawn so far; wrapped text makes some taller than expected.
   const [measured, setMeasured] = useState<ReadonlyMap<number, number>>(new Map())
@@ -20,6 +26,21 @@ export function useRowWindow(
   const offsetsRef = useRef(offsets)
   offsetsRef.current = offsets
   const [range, setRange] = useState<readonly [number, number]>([0, 0])
+
+  useImperativeHandle(
+    locatorRef,
+    () => ({
+      offsetOf(row) {
+        const index = chunks.findIndex((chunk) => row < chunk.end)
+        if (index === -1 || !tableRef.current) return 0
+        const { start, end } = chunks[index]
+        const top = offsetsRef.current[index]
+        const height = offsetsRef.current[index + 1] - top
+        return (top + (height * (row - start)) / (end - start)) * zoomOf(tableRef.current)
+      },
+    }),
+    [chunks, tableRef],
+  )
 
   const update = useCallback(() => {
     const scroller = scrollerRef.current

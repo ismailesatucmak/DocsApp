@@ -23,6 +23,8 @@ export interface ViewerParams {
   name: string
   theme: Theme
   debug: boolean
+  /** Pages shown light on dark. */
+  night: boolean
 }
 
 const FORMATS: Readonly<Record<string, FormatInfo>> = {
@@ -60,5 +62,6 @@ export function parseViewerParams(search: string): ViewerParams {
     name: query.get('name') ?? '',
     theme,
     debug: query.get('debug') === '1',
+    night: query.get('night') === '1',
   }
 }

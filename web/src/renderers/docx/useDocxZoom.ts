@@ -6,7 +6,7 @@ import { clampScale, scaleAfterResize } from '../../zoom/zoomMath'
 import type { PageWidths } from './pageWidths'
 
 export const PAGE_SELECTOR = '.docx-page'
-const SCROLLER_SELECTOR = '.docx-editor'
+export const SCROLLER_SELECTOR = '.docx-editor'
 const STAGE_SELECTOR = '.docx-content-mount'
 // Word's default when a document names no page size.
 const DEFAULT_WIDTHS: PageWidths = { first: 816, widest: 816 }

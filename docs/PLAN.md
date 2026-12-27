@@ -277,6 +277,17 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
 - Emülatörde (2 GB RAM, debug) ilk görüntü: 208 MB PDF 2,7 sn · 139 MB RTF 16 sn · 100 bin satır XLSX 5 sn · 50 MB CSV 4 sn ·
   55 MB TXT 5 sn · 48 MB JSON 8 sn · 87 MB DOCX 9 sn · 87 MB PPTX 6 sn. Önceki sürüm PDF ve XLSX'i 45 sn'de açamıyordu.
 
+### v0.12.0 (2026-12-27) — Okuma özellikleri
+- Piyasa taraması (WPS, Acrobat, Collabora, Librera, MobiOffice, Xodo) sonrası eksikler. Bilerek dışarıda: bulut, hesap, yapay zekâ, OCR.
+- Sayfa ile uygulama arasında `reader/readerApi.ts`: her görüntüleyici sunduğu özelliği kaydeder (`features` mesajı), menü ona göre oluşur.
+- Arama belge modeli üzerinde (`reader/find.ts`): WebView'in kendi araması yalnız ekrandaki satır/sayfa/slaytı görüyordu. Metin
+  katlanmaz, sorgudan desen üretilir (`searchPattern.ts`); "sinif" → "SINIF/Sınıf". Vurgular CSS Highlight API ile, DOM'a dokunmadan.
+- PDF: metin katmanı (seçme, kopyalama), bağlantılar, içindekiler, sayfaya git, parola formu. Gece modu CSS süzgeciyle.
+- Kaldığın yerden devam (`ReadingStore.kt`): anahtar ad+boyut, çünkü sohbetten açılan dosyanın URI'si her seferinde değişir.
+- Yazdır / PDF olarak kaydet: PDF dosyadan, diğerleri sayfadan. Önizleme her şeyi bellekte tutuyor (15 bin hücre 2 GB'lık
+  emülatörü dondurdu) → tablo en çok 7.500 hücre (not basılır), metin 300 bin karakter, Word 200 sayfa, sunum 150 slayt.
+- Bağlantılar: yalnız dokununca ve yalnız http/https/mailto/tel dış uygulamada açılır.
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).

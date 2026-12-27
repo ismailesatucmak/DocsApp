@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as pdfjs from 'pdfjs-dist'
-import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
+import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { PasswordForm } from '../components/PasswordForm'
 import { StatusView } from '../components/StatusView'
 import { documentSize } from '../documentSource'
+import { postEvent } from '../editing/bridge'
 import { mark } from '../timing'
 import { usePinchZoom } from '../zoom/usePinchZoom'
-import { canvasScale, type PageSize } from './pdf/canvasScale'
+import type { PageSize } from './pdf/canvasScale'
 import { DiskRange, RANGE_CHUNK_BYTES } from './pdf/diskRange'
+import { PdfPage } from './pdf/PdfPage'
+import { usePdfReader } from './pdf/usePdfReader'
 import type { RendererProps } from './types'
 import './pdf.css'
 
@@ -17,89 +21,18 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 const assetUrl = (path: string) => new URL(`pdfjs/${path}`, document.baseURI).href
 const PAGE_GAP_PX = 12
 const SIDE_PADDING_PX = 12
-const PRERENDER_MARGIN = '150% 0px'
 
 const pageWidth = () => Math.max(200, window.innerWidth - SIDE_PADDING_PX * 2)
-
-/**
- * Pages far from the viewport use the first page's size as a placeholder; the real size is read only when the
- * page comes near the screen, so a 300-page PDF does not issue 300 worker requests up front. Pages that leave
- * the screen give their canvas back: a phone runs out of memory after a few dozen full-resolution pages.
- */
-function PdfPage({ pdf, index, width, scale, placeholder, onRendered }: {
-  pdf: PDFDocumentProxy
-  index: number
-  width: number
-  /** Current zoom; the canvas is redrawn at this resolution so enlarged text stays sharp. */
-  scale: number
-  placeholder: PageSize
-  onRendered: (index: number) => void
-}) {
-  const holderRef = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState<PageSize | null>(null)
-  const [near, setNear] = useState(index < 2)
-
-  useEffect(() => {
-    const holder = holderRef.current
-    if (!holder) return
-    const observer = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), {
-      root: holder.closest('.pdf__scroller'),
-      rootMargin: PRERENDER_MARGIN,
-    })
-    observer.observe(holder)
-    return () => observer.disconnect()
-  }, [])
-
-  useEffect(() => {
-    if (!near) holderRef.current?.replaceChildren()
-  }, [near])
-
-  useEffect(() => {
-    if (!near) return
-    let task: ReturnType<PDFPageProxy['render']> | undefined
-    let page: PDFPageProxy | undefined
-    let cancelled = false
-    const draw = async () => {
-      page = await pdf.getPage(index + 1)
-      if (cancelled) return
-      const natural = page.getViewport({ scale: 1 })
-      setSize((known) => known ?? { width: natural.width, height: natural.height })
-      const viewport = page.getViewport({ scale: canvasScale(natural, width, scale) })
-      // Drawn off screen, then swapped in: the previous drawing stays visible while zooming or rotating.
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.floor(viewport.width)
-      canvas.height = Math.floor(viewport.height)
-      canvas.setAttribute('role', 'img')
-      canvas.setAttribute('aria-label', `Sayfa ${index + 1}`)
-      task = page.render({ canvas, viewport })
-      await task.promise
-      if (!cancelled) holderRef.current?.replaceChildren(canvas)
-    }
-    draw()
-      .catch((error: unknown) => {
-        if (!cancelled) console.error(`pdf page ${index + 1} failed`, error)
-      })
-      // A damaged first page must not keep the loading screen up.
-      .finally(() => !cancelled && onRendered(index))
-    return () => {
-      cancelled = true
-      task?.cancel()
-      // Decoded pictures of a page can be larger than the file; keep them only while it is near the screen.
-      if (page && !task) page.cleanup()
-      else void task?.promise.catch(() => {}).then(() => page?.cleanup())
-    }
-  }, [pdf, index, near, width, scale, onRendered])
-
-  const shown = size ?? placeholder
-  const height = Math.round((width * shown.height) / shown.width)
-  return <div ref={holderRef} className="pdf__page" style={{ width, height }} data-page={index + 1} />
-}
 
 export default function PdfRenderer({ onReady }: RendererProps) {
   const [loaded, setLoaded] = useState<{ pdf: PDFDocumentProxy; placeholder: PageSize } | null>(null)
   const pdf = loaded?.pdf ?? null
   const [failed, setFailed] = useState(false)
+  /** Set while a protected file waits for its password. */
+  const [password, setPassword] = useState<{ wrong: boolean; busy: boolean; submit: (password: string) => void } | null>(null)
   const [current, setCurrent] = useState(1)
+  const currentRef = useRef(1)
+  currentRef.current = current
   const [width, setWidth] = useState(pageWidth)
   const [scale, setScale] = useState(1)
   const scrollerRef = useRef<HTMLDivElement>(null)
@@ -116,6 +49,8 @@ export default function PdfRenderer({ onReady }: RendererProps) {
     blocks: '.pdf__page',
     onScale: setScale,
   })
+
+  const { openDestination } = usePdfReader(pdf, scrollerRef, currentRef)
 
   useEffect(() => {
     let cancelled = false
@@ -134,6 +69,18 @@ export default function PdfRenderer({ onReady }: RendererProps) {
         standardFontDataUrl: assetUrl('standard_fonts/'),
         wasmUrl: assetUrl('wasm/'),
       })
+      task.onPassword = (update: (password: string) => void, reason: number) => {
+        if (cancelled) return
+        postEvent({ type: 'askPassword' })
+        setPassword({
+          wrong: reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD,
+          busy: false,
+          submit: (typed) => {
+            setPassword((now) => now && { ...now, wrong: false, busy: true })
+            update(typed)
+          },
+        })
+      }
       const doc = await task.promise
       mark(`pdf loaded (${doc.numPages} pages)`)
       const first = (await doc.getPage(1)).getViewport({ scale: 1 })
@@ -152,8 +99,8 @@ export default function PdfRenderer({ onReady }: RendererProps) {
   }, [])
 
   useEffect(() => {
-    if (failed) onReady()
-  }, [failed, onReady])
+    if (failed || password) onReady()
+  }, [failed, password, onReady])
 
   useEffect(() => {
     const onResize = () => setWidth(pageWidth())
@@ -177,21 +124,18 @@ export default function PdfRenderer({ onReady }: RendererProps) {
   }, [pdf])
 
   // Stable identity: pages re-render their canvas when this changes, and the page indicator updates on scroll.
-  const handleRendered = useCallback(
-    (index: number) => {
-      if (index === 0 && !readyRef.current) {
-        readyRef.current = true
-        mark('pdf first page painted')
-        onReady()
-      }
-    },
-    [onReady],
-  )
+  // The first one painted may be any page: a document reopens where it was left.
+  const handleRendered = useCallback(() => {
+    if (readyRef.current) return
+    readyRef.current = true
+    mark('pdf first page painted')
+    onReady()
+  }, [onReady])
 
   if (failed) {
-    return <StatusView kind="error" title="PDF açılamadı" message="Dosya bozuk ya da parola korumalı olabilir." />
+    return <StatusView kind="error" title="PDF açılamadı" message="Dosya bozuk olabilir." />
   }
-  if (!loaded || !pdf) return null
+  if (!loaded || !pdf) return password && <PasswordForm wrong={password.wrong} busy={password.busy} onSubmit={password.submit} />
 
   return (
     <div className="renderer pdf">
@@ -207,14 +151,15 @@ export default function PdfRenderer({ onReady }: RendererProps) {
                 scale={scale}
                 placeholder={loaded.placeholder}
                 onRendered={handleRendered}
+                onDestination={openDestination}
               />
             ))}
           </div>
         </div>
       </div>
-      <div className="pdf__indicator" aria-live="polite">
+      <button type="button" className="pdf__indicator" aria-label={`Sayfa ${current} / ${pdf.numPages}, sayfaya git`} onClick={() => postEvent({ type: 'askPage' })}>
         {current} / {pdf.numPages}
-      </div>
+      </button>
     </div>
   )
 }

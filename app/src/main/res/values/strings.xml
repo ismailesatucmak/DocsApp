@@ -80,6 +80,17 @@
     <string name="find_none">Yok</string>
     <string name="find_previous">Önceki eşleşme</string>
     <string name="find_next">Sonraki eşleşme</string>
+    <string name="menu_outline">İçindekiler</string>
+    <string name="menu_go_to_page">Sayfaya git</string>
+    <string name="menu_night">Gece modu</string>
+    <string name="menu_print">Yazdır / PDF olarak kaydet</string>
+    <string name="go_to_page_hint">1–%1$d</string>
+    <string name="go_to_page_error">1 ile %1$d arasında bir sayı yaz</string>
+    <string name="go_to_page_confirm">Git</string>
+    <string name="resumed_message">Kaldığın yerden devam ediyorsun</string>
+    <string name="resumed_restart">Başa dön</string>
+    <string name="print_failed">Belge yazdırılamadı. Çok uzun belgeler telefonda yazdırılamıyor.</string>
+    <string name="print_preparing">Yazdırmaya hazırlanıyor…</string>
     <string name="zoom_in">Yakınlaştır</string>
     <string name="zoom_out">Uzaklaştır</string>
 

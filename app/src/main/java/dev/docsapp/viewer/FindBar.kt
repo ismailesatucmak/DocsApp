@@ -39,6 +39,12 @@ import dev.docsapp.ui.screenInsets
 
 private const val FIND_DEBOUNCE_MS = 250L
 
+@Composable
+private fun FindResult.label(): String = when {
+    total == 0 -> if (busy) "…" else stringResource(R.string.find_none)
+    else -> "$active/$total" + if (capped) "+" else if (busy) "…" else ""
+}
+
 /** Replaces the viewer top bar while searching inside the document. */
 @Composable
 fun FindBar(controller: ViewerController, onClose: () -> Unit) {
@@ -77,9 +83,9 @@ fun FindBar(controller: ViewerController, onClose: () -> Unit) {
             )
             if (query.isNotBlank()) {
                 Text(
-                    text = if (result.total == 0) stringResource(R.string.find_none) else "${result.active}/${result.total}",
+                    text = result.label(),
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (result.total == 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (result.total == 0 && !result.busy) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }

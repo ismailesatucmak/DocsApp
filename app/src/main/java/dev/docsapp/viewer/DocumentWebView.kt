@@ -22,6 +22,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import dev.docsapp.document.OpenedDocument
+import dev.docsapp.ui.openExternalLink
 
 private const val ASSET_HOST = "appassets.androidplatform.net"
 private const val ASSET_ORIGIN = "https://$ASSET_HOST"
@@ -30,11 +31,16 @@ private const val CONSOLE_TAG = "ViewerConsole"
 
 private fun Context.isDebuggable(): Boolean = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
-internal fun viewerUrl(document: OpenedDocument, darkTheme: Boolean, debug: Boolean, binaryBridge: Boolean): String =
+/** How the document is first shown. [position] is where it was left, as the page described it. */
+data class ViewerStart(val darkTheme: Boolean, val nightPages: Boolean, val position: String?)
+
+internal fun viewerUrl(document: OpenedDocument, start: ViewerStart, debug: Boolean, binaryBridge: Boolean): String =
     Uri.parse(VIEWER_ENTRY).buildUpon()
         .appendQueryParameter("type", document.extension)
         .appendQueryParameter("name", document.displayName)
-        .appendQueryParameter("theme", if (darkTheme) "dark" else "light")
+        .appendQueryParameter("theme", if (start.darkTheme) "dark" else "light")
+        .apply { if (start.nightPages) appendQueryParameter("night", "1") }
+        .apply { if (!start.position.isNullOrEmpty()) appendQueryParameter("pos", start.position) }
         .apply { if (debug) appendQueryParameter("debug", "1") }
         .apply { if (binaryBridge) appendQueryParameter("binary", "1") }
         .build()
@@ -45,7 +51,7 @@ internal fun viewerUrl(document: OpenedDocument, darkTheme: Boolean, debug: Bool
 @Composable
 fun DocumentWebView(
     document: OpenedDocument,
-    darkTheme: Boolean,
+    start: ViewerStart,
     backgroundColor: Color,
     controller: ViewerController,
     modifier: Modifier = Modifier,
@@ -103,18 +109,22 @@ fun DocumentWebView(
                         return true
                     }
 
-                    // Links inside documents must not navigate the viewer away.
-                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+                    // Links inside documents must not navigate the viewer away; a tapped web link opens elsewhere.
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                        if (request.hasGesture()) view.context.openExternalLink(request.url)
+                        return true
+                    }
                 }
                 // The bridge must exist before the page loads so the viewer sees `docsappBridge` on start.
                 val bridge = installHostBridge(this, ASSET_ORIGIN, controller::onHostMessage)
                 controller.webView = this
-                loadUrl(viewerUrl(document, darkTheme, debug = context.isDebuggable(), binaryBridge = bridge.binary))
+                loadUrl(viewerUrl(document, start, debug = context.isDebuggable(), binaryBridge = bridge.binary))
             }
         },
-        update = { webView ->
-            webView.setBackgroundColor(backgroundColor.toArgb())
-            controller.applyTheme(darkTheme)
+        update = {
+            controller.screenBackground = backgroundColor.toArgb()
+            controller.applyTheme(start.darkTheme)
+            controller.applyNight(start.nightPages)
         },
         onRelease = { webView ->
             controller.webView = null

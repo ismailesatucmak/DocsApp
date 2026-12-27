@@ -15,6 +15,19 @@ export type HostEvent =
   | { type: 'saveFailed'; reason: string }
   /** This file can only be viewed, although its format is editable (very large workbooks). */
   | { type: 'viewOnly' }
+  /** What the menus can offer for this document (reader/readerApi.ts). */
+  | { type: 'features'; find: boolean; print: boolean; pages: number; outline: { title: string; level: number }[] }
+  | { type: 'find'; active: number; total: number; busy: boolean; capped: boolean }
+  /** Where the reader is, to continue there next time; empty at the beginning. */
+  | { type: 'position'; value: string }
+  /** The document opened where it was left. */
+  | { type: 'resumed' }
+  /** The file waits for a password; the host gives the page the keyboard. */
+  | { type: 'askPassword' }
+  /** The page number was tapped. */
+  | { type: 'askPage' }
+  | { type: 'printReady'; landscape: boolean }
+  | { type: 'printFailed' }
 
 /** What the host can call through evaluateJavascript. */
 export interface ViewerApi {

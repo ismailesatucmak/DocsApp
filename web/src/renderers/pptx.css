@@ -13,3 +13,26 @@
 .pptx__host {
   margin: 0 auto;
 }
+
+/* Every slide on its own sheet; exists only while printing (pptx/usePptxReader.ts). */
+.pptx-print {
+  position: absolute;
+  left: -100000px;
+  top: 0;
+}
+
+@media print {
+  .is-printing-slides #root {
+    display: none;
+  }
+
+  .pptx-print {
+    position: static;
+  }
+
+  .pptx-print__slide {
+    zoom: var(--slide-print-zoom, 1);
+    break-after: page;
+    break-inside: avoid;
+  }
+}

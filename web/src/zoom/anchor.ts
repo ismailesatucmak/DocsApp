@@ -21,10 +21,24 @@ export function blockAnchor(scroller: HTMLElement, selector: string, x: number, 
   const index = blockIndexAt(rects, y)
   const rect = rects[index]
   if (!rect.width || !rect.height) return null
-  const fractionX = clamp01((x - rect.left) / rect.width)
-  const fractionY = clamp01((y - rect.top) / rect.height)
-  // Above the block (in the gap before it): keep that distance, it doesn't grow with the page.
-  const gap = Math.max(0, rect.top - y)
+  return anchorToBlock(scroller, selector, {
+    index,
+    fractionX: clamp01((x - rect.left) / rect.width),
+    fractionY: clamp01((y - rect.top) / rect.height),
+    // Above the block (in the gap before it): keep that distance, it doesn't grow with the page.
+    gap: Math.max(0, rect.top - y),
+  })
+}
+
+interface BlockSpot {
+  index: number
+  fractionX: number
+  fractionY: number
+  gap: number
+}
+
+/** Anchors to a known spot inside the block number [spot.index]. */
+export function anchorToBlock(scroller: HTMLElement, selector: string, { index, fractionX, fractionY, gap }: BlockSpot): Anchor {
   return {
     restore(toX, toY) {
       const now = scroller.querySelectorAll(selector)[index]?.getBoundingClientRect()

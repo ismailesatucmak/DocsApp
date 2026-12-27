@@ -1,0 +1,146 @@
+/* Search hits (reader/matchPainter.ts). Same colours on paper and in the dark theme: dark text on yellow. */
+::highlight(find-match) {
+  background-color: #ffe08a;
+  color: #1c1b19;
+}
+
+::highlight(find-active) {
+  background-color: #ff9f43;
+  color: #1c1b19;
+}
+
+/*
+ * Night reading: document pages are paper-white, so their colours are flipped; hue-rotate brings the hues back.
+ * Pictures are flipped a second time and look normal. PDF pages are one painted image, so theirs stay flipped.
+ */
+:root[data-night] :is(.pdf__page, .flow__sheet, .docx-page) {
+  filter: invert(0.9) hue-rotate(180deg);
+}
+
+:root[data-night] :is(.pdf, .flow, .renderer--docx, .renderer--docx .docx-editor) {
+  background: #121311;
+}
+
+:root[data-night] :is(.flow__sheet, .docx-page) img {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/*
+ * Printing the page itself (everything except PDF, which is printed from the file): undo the fixed-height app
+ * layout so the whole document flows onto the sheets.
+ */
+.print-note {
+  display: none;
+}
+
+/* !important: the renderers' own styles load later, and some sizes are set inline. */
+@media print {
+  .print-note {
+    display: block !important;
+    margin: 0 0 12px !important;
+    font-size: 12px !important;
+  }
+
+  @page {
+    margin: 12mm;
+  }
+
+  html,
+  body,
+  #root,
+  .stage,
+  .renderer,
+  .renderer :is(.flow__scroller, .text__scroller, .sheet__scroller, .odp__scroller) {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .renderer :is(.flow__scroller, .flow__stage, .text__stage, .odp__scroller) {
+    padding: 0 !important;
+  }
+
+  .part-bar,
+  .sheet__tabs,
+  .sheet__notice,
+  .odp__notice {
+    display: none !important;
+  }
+
+  .flow__stage {
+    width: auto !important;
+  }
+
+  .flow__sheet {
+    width: auto !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    zoom: 1 !important;
+    box-shadow: none !important;
+  }
+
+  .sheet__stage,
+  .sheet__zoom {
+    width: auto !important;
+    padding: 0 !important;
+  }
+
+  .sheet__zoom {
+    zoom: var(--print-zoom, 1) !important;
+  }
+
+  .sheet__table th {
+    position: static !important;
+  }
+
+  .sheet__table tr {
+    break-inside: avoid !important;
+  }
+
+  .text__body {
+    zoom: 1 !important;
+    max-width: none !important;
+    color: #1c1b19 !important;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    min-width: 0 !important;
+  }
+
+  /* Word pages already have their margins and are A4-shaped: one per sheet, edge to edge. */
+  @page word {
+    margin: 0;
+  }
+
+  .renderer--docx {
+    page: word !important;
+    height: auto !important;
+    zoom: var(--print-zoom, 1) !important;
+  }
+
+  .renderer--docx :is(.docx-editor, .docx-content-mount, .docx-paginated-surface, .docx-pages) {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .renderer--docx .docx-page {
+    position: relative !important;
+    inset: auto !important;
+    overflow: hidden !important;
+    box-shadow: none !important;
+    break-after: page !important;
+    break-inside: avoid !important;
+  }
+
+  .renderer--docx .docx-page:last-child {
+    break-after: auto !important;
+  }
+
+  .text__block {
+    content-visibility: visible !important;
+  }
+}

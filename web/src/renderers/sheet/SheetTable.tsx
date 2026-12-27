@@ -2,7 +2,7 @@ import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type MouseE
 import { type CellEdge, type SheetCell, type SheetModel } from '../../sheet/sheetModel'
 import type { RowChunk } from '../../sheet/rowWindow'
 import type { CellPosition } from '../../sheet/useSheetEditing'
-import { useRowWindow } from './useRowWindow'
+import { useRowWindow, type RowLocator } from './useRowWindow'
 
 function columnLabel(index: number): string {
   let label = ''
@@ -77,6 +77,9 @@ interface TableProps {
   scrollerRef: RefObject<HTMLDivElement | null>
   selected: CellPosition | null
   onCellTap?: (pos: CellPosition) => void
+  locatorRef?: RefObject<RowLocator | null>
+  /** Draw this many rows from the top at once, for printing. */
+  drawRows?: number
 }
 
 function positionOf(event: MouseEvent): CellPosition | null {
@@ -116,9 +119,14 @@ function useStableColumns(tableRef: RefObject<HTMLTableElement | null>, widths: 
   return seenRef
 }
 
-export function SheetTable({ sheet, chunks, edited, scrollerRef, selected, onCellTap }: TableProps) {
+export function SheetTable({ sheet, chunks, edited, scrollerRef, selected, onCellTap, locatorRef, drawRows }: TableProps) {
   const tableRef = useRef<HTMLTableElement>(null)
-  const { first, last, before, after } = useRowWindow(chunks, scrollerRef, tableRef)
+  const shown = useRowWindow(chunks, scrollerRef, tableRef, locatorRef)
+  const firstRow = chunks[0]?.start ?? 0
+  const lastDrawn = drawRows ? firstRow + drawRows : Infinity
+  const { first, last, before, after } = drawRows
+    ? { first: 0, last: chunks.filter((chunk) => chunk.start - firstRow < drawRows).length - 1, before: 0, after: 0 }
+    : shown
   const widthsRef = useStableColumns(tableRef, sheet.colWidths)
   const columns = sheet.colWidths.length + 1
   const header = useMemo(
@@ -161,7 +169,7 @@ export function SheetTable({ sheet, chunks, edited, scrollerRef, selected, onCel
       <Spacer height={before} columns={columns} />
       {chunks.slice(first, last + 1).map((chunk, i) => (
         <tbody key={chunk.start} data-chunk={first + i}>
-          {Array.from({ length: chunk.end - chunk.start }, (_, k) => chunk.start + k).map((r) => (
+          {Array.from({ length: Math.min(chunk.end, lastDrawn) - chunk.start }, (_, k) => chunk.start + k).map((r) => (
             <SheetRow
               key={r}
               row={sheet.rows.at(r)!}

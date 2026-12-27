@@ -15,13 +15,17 @@ import dev.docsapp.editing.EditableFormat
 import dev.docsapp.editing.SaveOutcome
 import dev.docsapp.library.RecentEntry
 import dev.docsapp.libraryStore
+import dev.docsapp.readingStore
 import dev.docsapp.navigation.ViewerRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -29,7 +33,8 @@ import kotlinx.coroutines.withContext
 
 sealed interface ViewerState {
     data object Loading : ViewerState
-    data class Ready(val document: OpenedDocument) : ViewerState
+    /** [position] is where the document was left last time. */
+    data class Ready(val document: OpenedDocument, val position: String? = null) : ViewerState
     data object Failed : ViewerState
 }
 
@@ -62,6 +67,9 @@ class ViewerViewModel(
 
     private val uri: Uri = Uri.parse(savedStateHandle.toRoute<ViewerRoute>().uri)
     private val store = application.libraryStore
+    private val reading = application.readingStore
+    val nightPages: StateFlow<Boolean> = reading.nightPages
+        .stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = false)
     private val saver = DocumentSaver(application)
     private val _state = MutableStateFlow<ViewerState>(ViewerState.Loading)
     val state: StateFlow<ViewerState> = _state.asStateFlow()
@@ -84,7 +92,9 @@ class ViewerViewModel(
                 store.forgetRecent(uri.toString())
                 return@launch
             }
-            _state.value = ViewerState.Ready(document)
+            // Wait for the stored settings, so the first page isn't drawn in the wrong colours.
+            reading.nightPages.first()
+            _state.value = ViewerState.Ready(document, reading.positionOf(document.readingKey))
             _edit.value = EditState(
                 canEdit = EditableFormat.fromExtension(document.extension) != null,
                 canOverwrite = withContext(Dispatchers.IO) { saver.canOverwrite(uri) },
@@ -93,6 +103,16 @@ class ViewerViewModel(
                 store.recordOpened(RecentEntry(uri.toString(), document.displayName, document.sizeBytes, System.currentTimeMillis()))
             }
         }
+    }
+
+    fun onPosition(position: String) {
+        val ready = state.value as? ViewerState.Ready ?: return
+        _state.value = ready.copy(position = position)
+        viewModelScope.launch { reading.savePosition(ready.document.readingKey, position) }
+    }
+
+    fun toggleNightPages() {
+        viewModelScope.launch { reading.setNightPages(!nightPages.value) }
     }
 
     /** Records where the next editor output should go; the screen then asks the editor for its bytes. */
@@ -154,6 +174,9 @@ class ViewerViewModel(
         else -> "Kopya kaydedilemedi"
     }
 }
+
+/** By name and size, not URI: a file opened from a chat gets a new URI every time. */
+private val OpenedDocument.readingKey: String get() = "$displayName|$sizeBytes"
 
 /**
  * "Open with" grants are temporary: such URIs stop working once the sending app's grant expires.

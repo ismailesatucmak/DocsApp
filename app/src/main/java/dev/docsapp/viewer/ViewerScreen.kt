@@ -29,6 +29,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.Toc
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Pin
+import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.DropdownMenu
@@ -71,7 +81,11 @@ import dev.docsapp.ui.components.MessageState
 import dev.docsapp.ui.openWithOtherApp
 import dev.docsapp.ui.shareDocument
 
-private val IMAGE_ONLY_EXTENSIONS = setOf("pdf", "ppt")
+/** Legacy .ppt slides are painted images without any text to search. */
+private const val IMAGE_ONLY_EXTENSION = "ppt"
+
+/** Families shown as paper-white pages; tables and text already follow the dark theme. */
+private val PAGE_FAMILIES = setOf(FileFamily.Pdf, FileFamily.Word)
 
 @Composable
 fun ViewerScreen(
@@ -87,6 +101,11 @@ fun ViewerScreen(
     val snackbar = remember { SnackbarHostState() }
     var finding by remember { mutableStateOf(false) }
     var crashed by remember { mutableStateOf(false) }
+    var askingPage by remember { mutableStateOf(false) }
+    var showingOutline by remember { mutableStateOf(false) }
+    val night by viewModel.nightPages.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var unsavedPrompt by remember { mutableStateOf<AfterSave?>(null) }
 
     val save = { target: SaveTarget, after: AfterSave ->
@@ -96,10 +115,31 @@ fun ViewerScreen(
         controller.onDocumentBytes = viewModel::onDocumentBytes
         controller.onSaveFailed = viewModel::onSaveFailed
         controller.onCrashed = { crashed = true }
+        controller.onPosition = viewModel::onPosition
+        controller.onAskPage = { askingPage = true }
+        controller.onResumed = {
+            scope.launch {
+                val choice = snackbar.showSnackbar(
+                    message = context.getString(R.string.resumed_message),
+                    actionLabel = context.getString(R.string.resumed_restart),
+                    duration = SnackbarDuration.Short,
+                )
+                if (choice == SnackbarResult.ActionPerformed) controller.goToStart()
+            }
+        }
+    }
+    LaunchedEffect(document) {
+        controller.onPrintReady = { landscape ->
+            snackbar.currentSnackbarData?.dismiss()
+            if (landscape == null || document == null) {
+                scope.launch { snackbar.showSnackbar(context.getString(R.string.print_failed)) }
+            } else {
+                context.printPage(document, controller, landscape)
+            }
+        }
     }
     LaunchedEffect(controller.dirty) { onUnsavedEdits(controller.dirty) }
     DisposableEffect(Unit) { onDispose { onUnsavedEdits(false) } }
-    val scope = rememberCoroutineScope()
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
@@ -135,14 +175,28 @@ fun ViewerScreen(
                     onSaveCopy = { save(SaveTarget.Copy, AfterSave.Stay) },
                 )
                 else -> {
-                    // PDF pages and legacy .ppt slides are painted images without DOM text; find-in-page cannot see them.
-                    val canFind = document != null && document.family != FileFamily.Other &&
-                        document.extension !in IMAGE_ONLY_EXTENSIONS
+                    val canFind = document != null && document.family != FileFamily.Other && !controller.locked &&
+                        document.extension != IMAGE_ONLY_EXTENSION
                     ViewerTopBar(
                         document = document,
                         onBack = onBack,
                         onFind = if (canFind) ({ finding = true }) else null,
                         onEdit = if (edit.canEdit && !controller.viewOnly) ({ controller.requestEditing(true) }) else null,
+                        menu = ViewerMenu(
+                            onOutline = if (controller.features.outline.isEmpty()) null else ({ showingOutline = true }),
+                            onGoToPage = if (controller.features.pages < 2) null else ({ askingPage = true }),
+                            night = night,
+                            onNight = if (document?.family in PAGE_FAMILIES) viewModel::toggleNightPages else null,
+                            onPrint = when {
+                                document == null || controller.locked -> null
+                                printsFromFile(document) -> ({ context.printPdfFile(document) })
+                                controller.features.print -> ({
+                                    scope.launch { snackbar.showSnackbar(context.getString(R.string.print_preparing), duration = SnackbarDuration.Indefinite) }
+                                    controller.preparePrint()
+                                })
+                                else -> null
+                            },
+                        ),
                     )
                 }
             }
@@ -170,13 +224,13 @@ fun ViewerScreen(
                 } else {
                     DocumentWebView(
                         document = current.document,
-                        darkTheme = isSystemInDarkTheme(),
+                        start = ViewerStart(isSystemInDarkTheme(), night, current.position),
                         backgroundColor = MaterialTheme.colorScheme.background,
                         controller = controller,
                         modifier = Modifier.fillMaxSize(),
                     )
                     // While editing, the formatting toolbar owns the bottom edge; pinch zoom still works.
-                    if (!controller.editing && current.document.family != FileFamily.Other) {
+                    if (!controller.editing && !controller.locked && current.document.family != FileFamily.Other) {
                         ZoomControls(
                             onZoomOut = { controller.zoomOut() },
                             onZoomIn = { controller.zoomIn() },
@@ -192,6 +246,20 @@ fun ViewerScreen(
         }
     }
 
+    if (askingPage) {
+        GoToPageDialog(
+            pages = controller.features.pages,
+            onGo = { askingPage = false; controller.goToPage(it) },
+            onDismiss = { askingPage = false },
+        )
+    }
+    if (showingOutline) {
+        OutlineSheet(
+            entries = controller.features.outline,
+            onOpen = { showingOutline = false; controller.openOutline(it) },
+            onDismiss = { showingOutline = false },
+        )
+    }
     unsavedPrompt?.let { after ->
         val close = { unsavedPrompt = null }
         UnsavedChangesDialog(
@@ -231,9 +299,35 @@ private fun ZoomControls(onZoomOut: () -> Unit, onZoomIn: () -> Unit, modifier: 
     }
 }
 
+/** Entries of the ⋮ menu; the ones that are null don't apply to the open document. */
+private class ViewerMenu(
+    val onOutline: (() -> Unit)?,
+    val onGoToPage: (() -> Unit)?,
+    val night: Boolean,
+    val onNight: (() -> Unit)?,
+    val onPrint: (() -> Unit)?,
+)
+
+@Composable
+private fun MenuEntry(text: Int, icon: ImageVector, checked: Boolean = false, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(text)) },
+        leadingIcon = { Icon(icon, contentDescription = null) },
+        trailingIcon = if (checked) ({ Icon(Icons.Rounded.Check, contentDescription = null) }) else null,
+        modifier = Modifier.semantics { if (checked) selected = true },
+        onClick = onClick,
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ViewerTopBar(document: OpenedDocument?, onBack: () -> Unit, onFind: (() -> Unit)?, onEdit: (() -> Unit)?) {
+private fun ViewerTopBar(
+    document: OpenedDocument?,
+    onBack: () -> Unit,
+    onFind: (() -> Unit)?,
+    onEdit: (() -> Unit)?,
+    menu: ViewerMenu,
+) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
 
@@ -282,13 +376,15 @@ private fun ViewerTopBar(document: OpenedDocument?, onBack: () -> Unit, onFind: 
                             Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_open_with)) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    context.openWithOtherApp(document.uri, document.mimeType)
-                                },
+                            val closing = { action: () -> Unit -> { menuOpen = false; action() } }
+                            menu.onOutline?.let { MenuEntry(R.string.menu_outline, Icons.AutoMirrored.Rounded.Toc, onClick = closing(it)) }
+                            menu.onGoToPage?.let { MenuEntry(R.string.menu_go_to_page, Icons.Rounded.Pin, onClick = closing(it)) }
+                            menu.onNight?.let { MenuEntry(R.string.menu_night, Icons.Rounded.DarkMode, checked = menu.night, onClick = closing(it)) }
+                            menu.onPrint?.let { MenuEntry(R.string.menu_print, Icons.Rounded.Print, onClick = closing(it)) }
+                            MenuEntry(
+                                R.string.action_open_with,
+                                Icons.AutoMirrored.Rounded.OpenInNew,
+                                onClick = closing { context.openWithOtherApp(document.uri, document.mimeType) },
                             )
                         }
                     }

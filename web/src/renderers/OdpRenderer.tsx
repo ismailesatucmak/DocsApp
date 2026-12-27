@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { StatusView } from '../components/StatusView'
 import { parseOdp, type OdpSlide } from '../odp/parseOdp'
+import { blockPosition, useReadingPosition } from '../reader/useReadingPosition'
 import { usePinchZoom } from '../zoom/usePinchZoom'
 import type { RendererProps } from './types'
 import './odp.css'
+
+const position = blockPosition('.odp__slide')
 
 function parseSafely(bytes: Uint8Array): OdpSlide[] | null {
   try {
@@ -21,6 +24,7 @@ export default function OdpRenderer({ bytes, onReady }: RendererProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const slidesRef = useRef<HTMLDivElement>(null)
   usePinchZoom({ scrollerRef, stageRef, contentRef: slidesRef, layout: 'wrap', layoutKey: slides, blocks: '.odp__slide' })
+  useReadingPosition(scrollerRef, slides !== null, position)
 
   useEffect(() => {
     requestAnimationFrame(() => onReady())

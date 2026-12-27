@@ -7,6 +7,7 @@ import { StatusView } from '../components/StatusView'
 import { latinFontsInPptx, OFFICE_SUBSTITUTES } from '../fonts/officeFonts'
 import { mark } from '../timing'
 import { fixSlideSymbols, keepInlineSymbolsFixed } from './pptx/symbolFonts'
+import { usePptxReader } from './pptx/usePptxReader'
 import { usePinchZoom } from '../zoom/usePinchZoom'
 import type { RendererProps } from './types'
 import './pptx.css'
@@ -33,6 +34,8 @@ export default function PptxRenderer({ bytes, onReady }: RendererProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(false)
+  const [shown, setShown] = useState<PptxViewer | null>(null)
+  usePptxReader(shown, scrollerRef)
 
   usePinchZoom({ scrollerRef, stageRef, contentRef: hostRef, layout: 'fill', layoutKey: bytes, blocks: '[data-slide-index]' })
 
@@ -63,6 +66,7 @@ export default function PptxRenderer({ bytes, onReady }: RendererProps) {
         if (abort.signal.aborted) return opened.destroy()
         mark(`pptx rendered (${opened.slideCount} slides)`)
         if (opened.slideCount === 0) throw new Error('no slides parsed')
+        setShown(opened)
         onReady()
       })
       .catch((error: unknown) => {

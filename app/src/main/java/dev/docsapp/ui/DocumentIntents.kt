@@ -25,6 +25,14 @@ fun Context.openWithOtherApp(uri: Uri, mimeType: String? = null) {
     startChooserSafely(Intent.createChooser(view, getString(R.string.action_open_with)))
 }
 
+private val LINK_SCHEMES = setOf("http", "https", "mailto", "tel")
+
+/** Opens a link from inside a document. Other schemes could start arbitrary apps, so they are ignored. */
+fun Context.openExternalLink(uri: Uri) {
+    if (uri.scheme?.lowercase() !in LINK_SCHEMES) return
+    startChooserSafely(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
 private fun Context.startChooserSafely(intent: Intent) {
     try {
         startActivity(intent)
