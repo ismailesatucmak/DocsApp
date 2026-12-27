@@ -29,6 +29,7 @@ export function StatusView({ kind, title, message }: StatusViewProps) {
           <span className="short" />
         </div>
         <p className="status__label">{title}</p>
+        {message && <p className="status__message">{message}</p>}
       </div>
     )
   }

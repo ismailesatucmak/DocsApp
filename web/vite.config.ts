@@ -33,10 +33,13 @@ function sampleDocuments(): Plugin {
           res.end(target)
           return
         }
-        if (url.pathname !== '/doc/current') return next()
+        if (!url.pathname.startsWith('/doc/')) return next()
         try {
           res.setHeader('Cache-Control', 'no-store')
-          res.end(await readFile(SAMPLES_DIR + current))
+          const file = await readFile(SAMPLES_DIR + current)
+          const range = /^\/doc\/range\/(\d+)\/(\d+)$/.exec(url.pathname)
+          if (range) res.end(file.subarray(Number(range[1]), Number(range[2])))
+          else res.end(url.pathname === '/doc/size' ? String(file.byteLength) : file)
         } catch {
           res.statusCode = 404
           res.end()

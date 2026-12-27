@@ -20,6 +20,7 @@ private const val TAG = "HostBridge"
 sealed interface HostMessage {
     data class Editing(val editing: Boolean) : HostMessage
     data class Dirty(val dirty: Boolean) : HostMessage
+    data object ViewOnly : HostMessage
     data class SaveFailed(val reason: String) : HostMessage
     /** The edited document (.docx or .xlsx) produced in response to a save request. */
     class Document(val bytes: ByteArray) : HostMessage
@@ -52,6 +53,7 @@ private fun parse(message: WebMessageCompat, binary: Boolean): HostMessage? = ru
     when (json.string("type")) {
         "editing" -> HostMessage.Editing(json.bool("editing"))
         "dirty" -> HostMessage.Dirty(json.bool("dirty"))
+        "viewOnly" -> HostMessage.ViewOnly
         "saveFailed" -> HostMessage.SaveFailed(json.string("reason") ?: "unknown")
         "bytes" -> json.string("base64")?.let { HostMessage.Document(Base64.decode(it, Base64.DEFAULT)) }
         else -> null

@@ -13,9 +13,11 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
@@ -48,6 +50,8 @@ fun DocumentWebView(
     controller: ViewerController,
     modifier: Modifier = Modifier,
 ) {
+    val appContext = LocalContext.current.applicationContext
+    val bytes = remember(document.uri) { DocumentBytes(appContext.contentResolver, document.uri, appContext.cacheDir) }
     AndroidView(
         modifier = modifier,
         factory = { context ->
@@ -56,7 +60,7 @@ fun DocumentWebView(
                 .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
                 .addPathHandler(
                     DocumentPathHandler.PREFIX,
-                    DocumentPathHandler(context.contentResolver, document.uri, document.mimeType),
+                    DocumentPathHandler(context.contentResolver, document.uri, document.mimeType, bytes),
                 )
                 .build()
 
@@ -116,6 +120,7 @@ fun DocumentWebView(
             controller.webView = null
             webView.stopLoading()
             webView.destroy()
+            bytes.close()
         },
     )
 }

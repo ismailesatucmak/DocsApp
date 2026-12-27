@@ -142,7 +142,7 @@ fun ViewerScreen(
                         document = document,
                         onBack = onBack,
                         onFind = if (canFind) ({ finding = true }) else null,
-                        onEdit = if (edit.canEdit) ({ controller.requestEditing(true) }) else null,
+                        onEdit = if (edit.canEdit && !controller.viewOnly) ({ controller.requestEditing(true) }) else null,
                     )
                 }
             }

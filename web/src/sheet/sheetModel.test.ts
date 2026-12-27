@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import ExcelJS from 'exceljs'
 import * as XLSX from 'xlsx'
-import { fromExcelJs, fromSheetJs, resolveColor, MAX_ROWS } from './sheetModel'
+import { fromExcelJs, fromSheetJs, resolveColor } from './sheetModel'
 
 async function excelJsWorkbook(build: (ws: ExcelJS.Worksheet) => void): Promise<ExcelJS.Workbook> {
   const wb = new ExcelJS.Workbook()
@@ -102,13 +102,12 @@ describe('fromExcelJs', () => {
     expect(rows[1][0].hidden).toBe(true)
   })
 
-  it('caps very large sheets and flags truncation', async () => {
+  it('keeps every row', async () => {
     const wb = await excelJsWorkbook((ws) => {
-      for (let r = 1; r <= MAX_ROWS + 5; r++) ws.getCell(r, 1).value = r
+      for (let r = 1; r <= 2500; r++) ws.getCell(r, 1).value = r
     })
     const [sheet] = fromExcelJs(wb)
-    expect(sheet.rows).toHaveLength(MAX_ROWS)
-    expect(sheet.rowsTruncated).toBe(true)
+    expect(sheet.rows).toHaveLength(2500)
     expect(sheet.colsTruncated).toBe(false)
   })
 
@@ -159,9 +158,9 @@ describe('fromSheetJs', () => {
     XLSX.utils.book_append_sheet(wb, ws, 'Sayfa1')
     const [sheet] = fromSheetJs(wb)
     expect(sheet.name).toBe('Sayfa1')
-    expect(sheet.rows[0][0]).toMatchObject({ text: 'Başlık', colSpan: 2 })
-    expect(sheet.rows[0][1].hidden).toBe(true)
-    expect(sheet.rows[1].map((c) => c.text)).toEqual(['a', 'b'])
+    expect(sheet.rows.at(0)![0]).toMatchObject({ text: 'Başlık', colSpan: 2 })
+    expect(sheet.rows.at(0)![1].hidden).toBe(true)
+    expect(sheet.rows.at(1)!.map((c) => c.text)).toEqual(['a', 'b'])
   })
 })
 

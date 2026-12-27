@@ -20,6 +20,8 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  /* useRowWindow keeps the view in place itself; doing it twice makes it jump. */
+  overflow-anchor: none;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -83,6 +85,11 @@
 .sheet__table .sheet__corner {
   left: 0;
   z-index: 3;
+}
+
+.sheet__table .sheet__spacer {
+  padding: 0;
+  border: 0;
 }
 
 .sheet__empty {

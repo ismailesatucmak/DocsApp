@@ -1,13 +1,13 @@
 import type ExcelJS from 'exceljs'
 import * as XLSX from 'xlsx'
+import { lazyRows, mergedRow, mergeIndex, rowSpansOf, type MergeRange, type RowList } from './rowList'
 
-/** Rendering is DOM-based; beyond these limits a sheet is cut and flagged so the UI can say so. */
-export const MAX_ROWS = 2000
-export const MAX_COLS = 100
+/** Only rows near the screen are drawn, but every column of them is; wider sheets are cut and flagged. */
+export const MAX_COLS = 500
 const DEFAULT_COL_WIDTH_CHARS = 8.43
 const PX_PER_CHAR = 7
 const COL_PADDING_PX = 5
-const PX_PER_POINT = 96 / 72
+export const PX_PER_POINT = 96 / 72
 
 export type Align = 'left' | 'center' | 'right'
 export type VerticalAlign = 'top' | 'middle'
@@ -52,14 +52,15 @@ export interface SheetCell {
 
 export interface SheetModel {
   name: string
-  rows: SheetCell[][]
+  rows: RowList
+  /** First and last row of every merged cell taller than one row. */
+  rowSpans?: readonly (readonly [number, number])[]
   colWidths: number[]
   /** Row heights in px where the file sets one; rows still grow when wrapped text needs more. */
   rowHeights?: (number | undefined)[]
   /** Rows and columns the author hid in Excel (0-based); they keep their numbers and letters. */
   hiddenRows?: ReadonlySet<number>
   hiddenCols?: ReadonlySet<number>
-  rowsTruncated: boolean
   colsTruncated: boolean
   hasFormulas?: boolean
 }
@@ -157,7 +158,7 @@ export function plainValue(value: ExcelJS.CellValue): unknown {
   return ''
 }
 
-function styleOf(cell: ExcelJS.Cell): CellStyle | undefined {
+export function styleOf(cell: Pick<ExcelJS.Cell, 'font' | 'fill' | 'alignment'>): CellStyle | undefined {
   const { font, fill, alignment } = cell
   const style: CellStyle = {}
   if (font?.bold) style.bold = true
@@ -195,7 +196,7 @@ const EDGE_LINES: Readonly<Record<string, Pick<CellEdge, 'width' | 'line'>>> = {
   mediumDashDotDot: { width: 2, line: 'dashed' },
 }
 
-function edgeOf(border: Partial<ExcelJS.Border> | undefined): CellEdge | undefined {
+export function edgeOf(border: Partial<ExcelJS.Border> | undefined): CellEdge | undefined {
   if (!border?.style) return undefined
   const color = resolveColor(border.color)
   return { ...(EDGE_LINES[border.style] ?? { width: 1, line: 'solid' }), ...(color && color !== '#000000' ? { color } : {}) }
@@ -218,33 +219,19 @@ function assignEdges(rows: SheetCell[][], borderAt: (r: number, c: number) => Pa
   )
 }
 
-function applyMerges(rows: SheetCell[][], ranges: XLSX.Range[]): SheetCell[][] {
-  const result = rows.map((row) => row.slice())
-  for (const { s, e } of ranges) {
-    if (s.r >= result.length || s.c >= (result[0]?.length ?? 0)) continue
-    const lastRow = Math.min(e.r, result.length - 1)
-    const lastCol = Math.min(e.c, result[0].length - 1)
-    for (let r = s.r; r <= lastRow; r++) {
-      for (let c = s.c; c <= lastCol; c++) {
-        result[r][c] =
-          r === s.r && c === s.c
-            ? { ...result[r][c], rowSpan: lastRow - s.r + 1, colSpan: lastCol - s.c + 1 }
-            : { ...result[r][c], hidden: true }
-      }
-    }
-  }
-  return result
+function applyMerges(rows: SheetCell[][], ranges: MergeRange[]): SheetCell[][] {
+  const mergesAt = mergeIndex(ranges, rows.length)
+  return rows.map((row, r) => mergedRow(row, r, mergesAt(r), rows.length))
 }
 
-const widthPx = (chars: number | undefined) =>
+export const widthPx = (chars: number | undefined) =>
   Math.round((chars ?? DEFAULT_COL_WIDTH_CHARS) * PX_PER_CHAR + COL_PADDING_PX)
 
-export function fromExcelJs(workbook: ExcelJS.Workbook): SheetModel[] {
+export function fromExcelJs(workbook: ExcelJS.Workbook): (SheetModel & { rows: SheetCell[][] })[] {
   return workbook.worksheets
     .filter((ws) => ws.state === 'visible' || ws.state === undefined)
     .map((ws) => {
-      const totalRows = ws.rowCount
-      const rowCount = Math.min(totalRows, MAX_ROWS)
+      const rowCount = ws.rowCount
       const colCount = Math.min(ws.columnCount, MAX_COLS)
       const rows: SheetCell[][] = []
       let hasFormulas = false
@@ -277,46 +264,42 @@ export function fromExcelJs(workbook: ExcelJS.Workbook): SheetModel[] {
         rowHeights,
         hiddenRows: indexesWhere(rowCount, (n) => !!ws.getRow(n).hidden),
         hiddenCols: indexesWhere(colCount, (n) => !!ws.getColumn(n).hidden),
-        rowsTruncated: totalRows > MAX_ROWS,
+        rowSpans: rowSpansOf(merges),
         colsTruncated: ws.columnCount > MAX_COLS,
         hasFormulas,
       }
     })
 }
 
+/** Rows are built when shown: an .xls holds up to 65,536 of them. Reads both SheetJS layouts (dense and by reference). */
 export function fromSheetJs(workbook: XLSX.WorkBook): SheetModel[] {
   return workbook.SheetNames.map((name) => {
     const ws = workbook.Sheets[name]
     const ref = ws['!ref']
-    if (!ref) return { name, rows: [], colWidths: [], rowsTruncated: false, colsTruncated: false }
+    if (!ref) return { name, rows: [], colWidths: [], colsTruncated: false }
     const range = XLSX.utils.decode_range(ref)
-    const totalRows = range.e.r - range.s.r + 1
+    const rowCount = range.e.r - range.s.r + 1
     const totalCols = range.e.c - range.s.c + 1
-    const rowCount = Math.min(totalRows, MAX_ROWS)
     const colCount = Math.min(totalCols, MAX_COLS)
-    const rows: SheetCell[][] = []
-    for (let r = 0; r < rowCount; r++) {
-      const row: SheetCell[] = []
-      for (let c = 0; c < colCount; c++) {
-        const cell = ws[XLSX.utils.encode_cell({ r: range.s.r + r, c: range.s.c + c })] as XLSX.CellObject | undefined
-        row.push({
-          text: cell ? (cell.w ?? (cell.v === undefined ? '' : String(cell.v))) : '',
-          numeric: cell?.t === 'n' || cell?.t === 'd',
-        })
-      }
-      rows.push(row)
-    }
-    const colWidths = Array.from({ length: colCount }, (_, i) => widthPx(ws['!cols']?.[range.s.c + i]?.wch))
+    const dense = (ws as XLSX.DenseWorkSheet)['!data']
+    const cellAt = (r: number, c: number): XLSX.CellObject | undefined =>
+      dense ? dense[r]?.[c] : ws[XLSX.utils.encode_cell({ r, c })]
     const merges = (ws['!merges'] ?? []).map((m) => ({
       s: { r: m.s.r - range.s.r, c: m.s.c - range.s.c },
       e: { r: m.e.r - range.s.r, c: m.e.c - range.s.c },
     }))
-    return {
-      name,
-      rows: applyMerges(rows, merges),
-      colWidths,
-      rowsTruncated: totalRows > MAX_ROWS,
-      colsTruncated: totalCols > MAX_COLS,
-    }
+    const mergesAt = mergeIndex(merges, rowCount)
+    const rows = lazyRows(rowCount, (r) => {
+      const row = Array.from({ length: colCount }, (_, c): SheetCell => {
+        const cell = cellAt(range.s.r + r, range.s.c + c)
+        return {
+          text: cell ? (cell.w ?? (cell.v === undefined ? '' : String(cell.v))) : '',
+          numeric: cell?.t === 'n' || cell?.t === 'd',
+        }
+      })
+      return mergedRow(row, r, mergesAt(r), rowCount)
+    })
+    const colWidths = Array.from({ length: colCount }, (_, i) => widthPx(ws['!cols']?.[range.s.c + i]?.wch))
+    return { name, rows, rowSpans: rowSpansOf(merges), colWidths, colsTruncated: totalCols > MAX_COLS }
   })
 }

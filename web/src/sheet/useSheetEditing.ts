@@ -112,7 +112,7 @@ export function useSheetEditing({ bytes, excel, sheet }: Options) {
   }, [])
 
   useEffect(() => {
-    if (!editable) return
+    if (!editable) return postEvent({ type: 'viewOnly' })
     return registerViewerApi({
       setEditing: (on) => {
         if (!on) flushRef.current()
@@ -153,7 +153,7 @@ export function useSheetEditing({ bytes, excel, sheet }: Options) {
 
   const cellAt = useCallback(
     (pos: CellPosition): SheetCell | undefined =>
-      (sheetName && overrides.get(sheetName)?.get(pos.row)?.get(pos.col)) || sheet?.rows[pos.row]?.[pos.col],
+      (sheetName && overrides.get(sheetName)?.get(pos.row)?.get(pos.col)) || sheet?.rows.at(pos.row)?.[pos.col],
     [overrides, sheet, sheetName],
   )
 

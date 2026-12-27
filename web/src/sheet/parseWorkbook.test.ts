@@ -8,14 +8,14 @@ describe('parseWorkbook (csv)', () => {
     const {
       sheets: [sheet],
     } = await parseWorkbook(utf8('Ad,Şehir\nAyşe,İzmir\n'), 'csv')
-    expect(sheet.rows[1].map((c) => c.text)).toEqual(['Ayşe', 'İzmir'])
+    expect(sheet.rows.at(1)!.map((c) => c.text)).toEqual(['Ayşe', 'İzmir'])
   })
 
   it('reads semicolon-separated CSV exported by Turkish Excel', async () => {
     const {
       sheets: [sheet],
     } = await parseWorkbook(utf8('Ad;Tutar\nÇiğdem;12,5\n'), 'csv')
-    expect(sheet.rows[1].map((c) => c.text)).toEqual(['Çiğdem', '12,5'])
+    expect(sheet.rows.at(1)!.map((c) => c.text)).toEqual(['Çiğdem', '12,5'])
   })
 
   it('falls back to Windows-1254 for legacy CSV', async () => {
@@ -23,6 +23,6 @@ describe('parseWorkbook (csv)', () => {
     const {
       sheets: [sheet],
     } = await parseWorkbook(new Uint8Array([0xde, 0x69, 0xfe, 0x6c, 0x69]), 'csv')
-    expect(sheet.rows[0][0].text).toBe('Şişli')
+    expect(sheet.rows.at(0)![0].text).toBe('Şişli')
   })
 })

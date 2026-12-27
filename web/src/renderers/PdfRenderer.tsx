@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as pdfjs from 'pdfjs-dist'
-import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { StatusView } from '../components/StatusView'
+import { documentSize } from '../documentSource'
 import { mark } from '../timing'
 import { usePinchZoom } from '../zoom/usePinchZoom'
 import { canvasScale, type PageSize } from './pdf/canvasScale'
+import { DiskRange, RANGE_CHUNK_BYTES } from './pdf/diskRange'
 import type { RendererProps } from './types'
 import './pdf.css'
 
@@ -55,9 +57,10 @@ function PdfPage({ pdf, index, width, scale, placeholder, onRendered }: {
   useEffect(() => {
     if (!near) return
     let task: ReturnType<PDFPageProxy['render']> | undefined
+    let page: PDFPageProxy | undefined
     let cancelled = false
     const draw = async () => {
-      const page = await pdf.getPage(index + 1)
+      page = await pdf.getPage(index + 1)
       if (cancelled) return
       const natural = page.getViewport({ scale: 1 })
       setSize((known) => known ?? { width: natural.width, height: natural.height })
@@ -81,6 +84,9 @@ function PdfPage({ pdf, index, width, scale, placeholder, onRendered }: {
     return () => {
       cancelled = true
       task?.cancel()
+      // Decoded pictures of a page can be larger than the file; keep them only while it is near the screen.
+      if (page && !task) page.cleanup()
+      else void task?.promise.catch(() => {}).then(() => page?.cleanup())
     }
   }, [pdf, index, near, width, scale, onRendered])
 
@@ -89,7 +95,7 @@ function PdfPage({ pdf, index, width, scale, placeholder, onRendered }: {
   return <div ref={holderRef} className="pdf__page" style={{ width, height }} data-page={index + 1} />
 }
 
-export default function PdfRenderer({ bytes, onReady }: RendererProps) {
+export default function PdfRenderer({ onReady }: RendererProps) {
   const [loaded, setLoaded] = useState<{ pdf: PDFDocumentProxy; placeholder: PageSize } | null>(null)
   const pdf = loaded?.pdf ?? null
   const [failed, setFailed] = useState(false)
@@ -113,27 +119,37 @@ export default function PdfRenderer({ bytes, onReady }: RendererProps) {
 
   useEffect(() => {
     let cancelled = false
-    // pdf.js transfers the buffer to its worker; give it a copy so React state stays intact.
-    const task = pdfjs.getDocument({
-      data: bytes.slice(),
-      cMapUrl: assetUrl('cmaps/'),
-      cMapPacked: true,
-      standardFontDataUrl: assetUrl('standard_fonts/'),
-      wasmUrl: assetUrl('wasm/'),
-    })
-    task.promise
-      .then(async (doc) => {
-        mark(`pdf loaded (${doc.numPages} pages)`)
-        const first = (await doc.getPage(1)).getViewport({ scale: 1 })
-        if (!cancelled) setLoaded({ pdf: doc, placeholder: { width: first.width, height: first.height } })
+    let task: PDFDocumentLoadingTask | undefined
+    const open = async () => {
+      const size = await documentSize()
+      if (cancelled) return
+      task = pdfjs.getDocument({
+        range: new DiskRange(size),
+        rangeChunkSize: RANGE_CHUNK_BYTES,
+        // Read only what the shown pages need; otherwise pdf.js pulls in the rest of the file in the background.
+        disableAutoFetch: true,
+        disableStream: true,
+        cMapUrl: assetUrl('cmaps/'),
+        cMapPacked: true,
+        standardFontDataUrl: assetUrl('standard_fonts/'),
+        wasmUrl: assetUrl('wasm/'),
       })
+      const doc = await task.promise
+      mark(`pdf loaded (${doc.numPages} pages)`)
+      const first = (await doc.getPage(1)).getViewport({ scale: 1 })
+      if (!cancelled) setLoaded({ pdf: doc, placeholder: { width: first.width, height: first.height } })
+    }
+    open().catch((error: unknown) => {
       // A destroyed (cancelled) task also rejects; only real failures should show the error state.
-      .catch(() => !cancelled && setFailed(true))
+      if (cancelled) return
+      console.error('pdf failed', error)
+      setFailed(true)
+    })
     return () => {
       cancelled = true
-      void task.destroy()
+      void task?.destroy()
     }
-  }, [bytes])
+  }, [])
 
   useEffect(() => {
     if (failed) onReady()

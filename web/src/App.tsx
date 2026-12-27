@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { resolveFormat, type RendererId, type ViewerParams } from './formats'
 import { DocumentLoadError, loadDocumentBytes } from './documentSource'
+import { createFallbackPictureFilter } from './rtf/dropFallbackPictures'
 import { StatusView } from './components/StatusView'
 import { mark } from './timing'
 import type { RendererProps } from './renderers/types'
@@ -8,6 +9,15 @@ import type { RendererProps } from './renderers/types'
 type LoadedRenderer = Exclude<RendererId, 'unsupported'>
 
 const READY_TIMEOUT_MS = 20_000
+/** Large files get longer before the loading screen is given up on. */
+const READY_TIMEOUT_PER_MB_MS = 1500
+const NO_BYTES = new Uint8Array(0)
+
+/** What a renderer receives: PDF reads its own pieces from disk, so a file of any size opens. */
+async function loadFor(renderer: RendererId, onProgress: (fraction: number) => void): Promise<Uint8Array> {
+  if (renderer === 'pdf') return NO_BYTES
+  return loadDocumentBytes({ onProgress, filter: renderer === 'rtf' ? createFallbackPictureFilter().push : undefined })
+}
 
 // Each renderer is its own chunk so opening one format never downloads another engine.
 const RENDERERS: Partial<Record<LoadedRenderer, React.LazyExoticComponent<ComponentType<RendererProps>>>> = {
@@ -24,7 +34,7 @@ const RENDERERS: Partial<Record<LoadedRenderer, React.LazyExoticComponent<Compon
 }
 
 type LoadState =
-  | { status: 'loading' }
+  | { status: 'loading'; percent: number }
   | { status: 'ready'; bytes: Uint8Array }
   | { status: 'error'; message: string }
 
@@ -49,10 +59,13 @@ class RenderBoundary extends Component<{ children: ReactNode }, { failed: boolea
   }
 }
 
+const PREPARING = 'Belge hazırlanıyor…'
+const LARGE_BYTES = 10_000_000
+
 export function App({ params }: { params: ViewerParams }) {
   const format = resolveFormat(params.ext)
   const Renderer = format.renderer === 'unsupported' ? undefined : RENDERERS[format.renderer]
-  const [state, setState] = useState<LoadState>({ status: 'loading' })
+  const [state, setState] = useState<LoadState>({ status: 'loading', percent: 0 })
   const [painted, setPainted] = useState(false)
   const markPainted = useCallback(() => {
     mark('painted')
@@ -65,15 +78,19 @@ export function App({ params }: { params: ViewerParams }) {
     const timer = window.setTimeout(() => {
       mark('ready signal timed out')
       setPainted(true)
-    }, READY_TIMEOUT_MS)
+    }, READY_TIMEOUT_MS + (state.bytes.byteLength / 1e6) * READY_TIMEOUT_PER_MB_MS)
     return () => window.clearTimeout(timer)
-  }, [state.status, painted])
+  }, [state, painted])
 
   useEffect(() => {
     if (!Renderer) return
     let cancelled = false
     mark('fetch start')
-    loadDocumentBytes()
+    const onProgress = (fraction: number) => {
+      const percent = Math.floor(fraction * 100)
+      if (!cancelled) setState((now) => (now.status === 'loading' && now.percent !== percent ? { status: 'loading', percent } : now))
+    }
+    loadFor(format.renderer, onProgress)
       .then((bytes) => {
         mark(`fetch done ${bytes.byteLength}B`)
         if (!cancelled) setState({ status: 'ready', bytes })
@@ -86,7 +103,7 @@ export function App({ params }: { params: ViewerParams }) {
     return () => {
       cancelled = true
     }
-  }, [Renderer])
+  }, [Renderer, format.renderer])
 
   if (!Renderer) {
     return (
@@ -102,8 +119,12 @@ export function App({ params }: { params: ViewerParams }) {
     return <StatusView kind="error" title="Dosya açılamadı" message={state.message} />
   }
 
-  const loading = <StatusView kind="loading" title="Belge hazırlanıyor…" />
-  if (state.status === 'loading') return loading
+  if (state.status === 'loading') {
+    const reading = state.percent > 0 && state.percent < 100
+    return <StatusView kind="loading" title={reading ? `Belge okunuyor… %${state.percent}` : PREPARING} />
+  }
+  const large = state.bytes.byteLength > LARGE_BYTES
+  const loading = <StatusView kind="loading" title={PREPARING} message={large ? 'Büyük dosya, biraz sürebilir.' : undefined} />
 
   return (
     <RenderBoundary>

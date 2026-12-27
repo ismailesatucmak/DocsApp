@@ -1,6 +1,7 @@
 import type ExcelJS from 'exceljs'
 import { strFromU8, unzipSync } from 'fflate'
-import { decodeText } from '../text/decodeText'
+import { toArrayBuffer } from '../documentSource'
+import { decodeBytes, detectEncoding } from '../text/decodeText'
 import { normalizeStyles } from './normalizeStyles'
 import type { SheetModel } from './sheetModel'
 
@@ -25,29 +26,42 @@ function requestsFullCalc(bytes: Uint8Array): boolean {
   }
 }
 
-/** Picks "," or ";" by which appears more often on the header line (Turkish Excel exports use ";"). */
-function sniffDelimiter(text: string): string {
-  const header = text.slice(0, text.indexOf('\n') === -1 ? undefined : text.indexOf('\n'))
+const CSV_DELIMITERS = [',', ';', '\t']
+const HEADER_BYTES = 64_000
+
+/** Picks the separator that appears most on the header line (Turkish Excel exports use ";"). */
+export function sniffDelimiter(header: string): string {
   const count = (ch: string) => header.split(ch).length - 1
-  return count(';') > count(',') ? ';' : ','
+  return CSV_DELIMITERS.reduce((best, ch) => (count(ch) > count(best) ? ch : best))
+}
+
+async function parseCsv(bytes: Uint8Array, ext: string): Promise<SheetModel> {
+  const { readCsv } = await import('./bigCsv')
+  const header = decodeBytes(bytes.subarray(0, HEADER_BYTES), detectEncoding(bytes)).split('\n', 1)[0].trimEnd()
+  // Excel's own hint, a first line like "sep=;", is not part of the table.
+  const hint = /^sep=(.)$/.exec(header)?.[1]
+  const start = hint ? bytes.indexOf(0x0a) + 1 : 0
+  return readCsv(bytes.subarray(start), hint ?? (ext === 'tsv' ? '\t' : sniffDelimiter(header)))
 }
 
 export async function parseWorkbook(bytes: Uint8Array, ext: string): Promise<ParsedWorkbook> {
-  if (ext === 'xlsx') {
+  if (ext === 'csv' || ext === 'tsv') return { sheets: [await parseCsv(bytes, ext)] }
+  if (EXCELJS_EXTENSIONS.has(ext)) {
+    const { hasBigSheet, readBigXlsx } = await import('./bigXlsx')
+    if (hasBigSheet(bytes)) return { sheets: await readBigXlsx(bytes) }
     // ExcelJS keeps fills, fonts and alignment; SheetJS Community drops styles.
     const [{ default: ExcelJS }, { fromExcelJs }] = await Promise.all([import('exceljs'), import('./sheetModel')])
     const workbook = new ExcelJS.Workbook()
-    const readable = normalizeStyles(bytes)
-    await workbook.xlsx.load(
-      readable.buffer.slice(readable.byteOffset, readable.byteOffset + readable.byteLength) as ArrayBuffer,
-    )
-    return { sheets: fromExcelJs(workbook), excel: workbook, staleFormulas: requestsFullCalc(bytes) }
+    await workbook.xlsx.load(toArrayBuffer(normalizeStyles(bytes)))
+    return {
+      sheets: fromExcelJs(workbook),
+      excel: ext === 'xlsx' ? workbook : undefined,
+      staleFormulas: requestsFullCalc(bytes),
+    }
   }
   const [XLSX, { fromSheetJs }] = await Promise.all([import('xlsx'), import('./sheetModel')])
-  if (ext === 'csv') {
-    // SheetJS reads BOM-less UTF-8 CSV as Latin-1; decode ourselves (UTF-8, then Windows-1254).
-    const { text } = decodeText(bytes)
-    return { sheets: fromSheetJs(XLSX.read(text, { type: 'string', FS: sniffDelimiter(text), raw: true })) }
-  }
-  return { sheets: fromSheetJs(XLSX.read(bytes, { type: 'array', cellDates: true })) }
+  return { sheets: fromSheetJs(XLSX.read(bytes, { type: 'array', cellDates: true, dense: true })) }
 }
+
+/** Same package format; only plain .xlsx is offered for editing, since a save would have to keep macros and types. */
+const EXCELJS_EXTENSIONS = new Set(['xlsx', 'xlsm', 'xltx', 'xltm'])

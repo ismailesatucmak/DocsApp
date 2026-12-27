@@ -265,7 +265,17 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
 - Tarama: açık belgenin üstüne ikinci dosya açılmıyordu (launchSingleTop); silinmiş dosya "desteklenmiyor" görünüyordu;
   WebView çökerse uygulama kapanmıyor; "Rapor v1.2" gibi adlarda MIME türü; PPTX metin içi Wingdings okları.
 - Yatay ekran: yan menü, kısa üst çubuk, kamera çentiği payı.
-- Bilinen: 139 MB görselli RTF (`samples/local/gorselli.rtf`) görüntüleyicinin belleğine sığmıyor; "Belge kapandı" ekranı çıkıyor.
+
+### v0.11.0 (2026-12-27) — Büyük dosyalar
+- PDF artık bütün olarak yüklenmiyor: pdf.js istediği parçayı `/doc/range/<baş>/<son>` ile diskten okur (`DocumentBytes.kt`,
+  `pdf/diskRange.ts`). HTTP `Range` başlığı kullanılmadı; WebView onu yakalanan akışlara kendisi de uyguluyor.
+- RTF: Word her görseli bir de sıkıştırılmamış WMF olarak yazıyor (`\nonshppict`, dosyanın %90'ı). Okurken atılıyor.
+- Tablolar: yalnız ekrana yakın satırlar çizilir (`rowWindow.ts`, `useRowWindow.ts`); 2.000 satır sınırı kalktı. 12 MB'tan büyük sayfa
+  XML'i ExcelJS'e verilmez, `bigXlsx.ts` satırları gerektikçe çözer (yalnız görüntüleme). CSV için `bigCsv.ts`.
+- Metin: 2 MB sınırı kalktı; `content-visibility` ile yalnız görünen bloklar yerleştirilir.
+- Chromium bir sayfayı 2^25 fiziksel pikselde kesiyor → çok uzun içerik bölümlere ayrılır (`zoom/parts.ts`, `PartBar`).
+- Emülatörde (2 GB RAM, debug) ilk görüntü: 208 MB PDF 2,7 sn · 139 MB RTF 16 sn · 100 bin satır XLSX 5 sn · 50 MB CSV 4 sn ·
+  55 MB TXT 5 sn · 48 MB JSON 8 sn · 87 MB DOCX 9 sn · 87 MB PPTX 6 sn. Önceki sürüm PDF ve XLSX'i 45 sn'de açamıyordu.
 
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).

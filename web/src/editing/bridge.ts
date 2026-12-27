@@ -13,6 +13,8 @@ export type HostEvent =
   | { type: 'editing'; editing: boolean }
   | { type: 'dirty'; dirty: boolean }
   | { type: 'saveFailed'; reason: string }
+  /** This file can only be viewed, although its format is editable (very large workbooks). */
+  | { type: 'viewOnly' }
 
 /** What the host can call through evaluateJavascript. */
 export interface ViewerApi {

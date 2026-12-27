@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { PptxViewer, RECOMMENDED_ZIP_LIMITS } from '@aiden0z/pptx-renderer'
 import pdfModuleUrl from 'pdfjs-dist/build/pdf.min.mjs?url'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { toArrayBuffer } from '../documentSource'
 import { StatusView } from '../components/StatusView'
 import { latinFontsInPptx, OFFICE_SUBSTITUTES } from '../fonts/officeFonts'
 import { mark } from '../timing'
@@ -19,10 +20,6 @@ function fontFacesFor(bytes: Uint8Array) {
       descriptors: { weight, style },
     })),
   )
-}
-
-function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
 }
 
 /**

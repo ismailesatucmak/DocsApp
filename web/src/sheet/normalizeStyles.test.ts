@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { normalizeStyles, normalizeStylesXml } from './normalizeStyles'
 import { parseWorkbook } from './parseWorkbook'
+import type { SheetCell } from './sheetModel'
 
 /** A workbook whose fonts spell out every flag, as JasperReports does: `<strike val="false"/>`. */
 async function workbookWithExplicitFlags(): Promise<Uint8Array> {
@@ -44,7 +45,7 @@ describe('normalizeStyles', () => {
 describe('parseWorkbook (xlsx with explicit false flags)', () => {
   it('does not strike, underline or slant plain text', async () => {
     const { sheets } = await parseWorkbook(await workbookWithExplicitFlags(), 'xlsx')
-    const [[title], [plain]] = sheets[0].rows
+    const [[title], [plain]] = sheets[0].rows as SheetCell[][]
     expect(title.style).toEqual({ bold: true, fontSize: 12 })
     expect(plain.style).toEqual({ fontSize: 10 })
   })

@@ -25,6 +25,9 @@ class ViewerController {
         private set
     var editing by mutableStateOf(false)
         private set
+    /** The page can't edit this file, although its format is editable. */
+    var viewOnly by mutableStateOf(false)
+        private set
     var dirty by mutableStateOf(false)
         private set
 
@@ -81,6 +84,7 @@ class ViewerController {
         when (message) {
             is HostMessage.Editing -> editing = message.editing
             is HostMessage.Dirty -> dirty = message.dirty
+            HostMessage.ViewOnly -> viewOnly = true
             is HostMessage.SaveFailed -> onSaveFailed?.invoke(message.reason)
             is HostMessage.Document -> onDocumentBytes?.invoke(message.bytes)
         }

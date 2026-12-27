@@ -2,14 +2,6 @@
   background: var(--bg);
 }
 
-.text__notice {
-  margin: 0;
-  padding: 10px 20px;
-  font-size: 13px;
-  color: var(--on-surface-variant);
-  border-bottom: 1px solid var(--outline);
-}
-
 .text__scroller {
   flex: 1;
   min-height: 0;
@@ -31,10 +23,18 @@
   overflow-wrap: anywhere;
 }
 
+.text__block {
+  content-visibility: auto;
+  contain-intrinsic-height: auto calc(var(--rows) * 1lh);
+}
+
 .text__body--mono {
   margin: 0;
   max-width: none;
   font: 400 13px/1.6 ui-monospace, 'Cascadia Mono', 'Roboto Mono', 'Droid Sans Mono', monospace;
+}
+
+.text__body--unwrapped {
   white-space: pre;
   overflow-wrap: normal;
 }
