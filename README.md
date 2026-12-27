@@ -21,6 +21,10 @@ Word, Excel, PowerPoint, PDF, EPUB ve daha fazlası tek uygulamada. Dosyaların 
 
 </div>
 
+## İndir
+
+APK dosyası [Releases](https://github.com/ismailesatucmak/DocsApp/releases) sayfasında. Telefonda açıp kur; Android sorarsa bu kaynaktan yüklemeye izin ver.
+
 ## Neler yapıyor?
 
 **Okuma**
@@ -113,3 +117,7 @@ Kararlar ve gerekçeleri [docs/PLAN.md](docs/PLAN.md), görsel dil [docs/DESIGN.
 [pdf.js](https://github.com/mozilla/pdf.js) · [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) · [ExcelJS](https://github.com/exceljs/exceljs) · [SheetJS](https://sheetjs.com) · [rtf.js](https://github.com/tbluemel/rtf.js) · [marked](https://github.com/markedjs/marked) · [DOMPurify](https://github.com/cure53/DOMPurify) · docx-editor · pptx-renderer · odf-kit · Flyfish File Viewer
 
 Her biri kendi lisansına tabidir. Eski `ppt` görüntüleyicisi (`@file-viewer/ppt`) açık kaynak değildir, filigranlı ücretsiz sürümü kullanılır.
+
+## Lisans
+
+DocsApp'in kendi kodu [MIT](LICENSE) lisanslıdır. Kullanılan kütüphanelerin lisansları [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) dosyasındadır.
