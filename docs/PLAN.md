@@ -311,6 +311,9 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
 - Kalıcı imza anahtarı: `~/.docsapp-signing/` (depo dışında, yedeklenmeli; kaybolursa güncelleme yapılamaz). Yoksa debug anahtarı.
 - Yayın: `versionCode` + `versionName` artır → `gradlew exportApk` → `v<sürüm>` etiketli release'e APK'yı ekle. APK'sız release yok sayılır.
 
+### v0.15.1 (2026-12-27) — Ayarlar metni
+- Otomatik denetim açıklaması kısaldı. Uygulama içi güncellemenin ilk gerçek denemesi.
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).

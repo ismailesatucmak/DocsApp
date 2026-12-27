@@ -162,7 +162,7 @@
     <string name="update_downloaded">Yeni sürüm indirildi. Kurulumu Android\'in açtığı ekranda onayla.</string>
     <string name="update_install">Kur</string>
     <string name="update_auto">Yeni sürümleri haber ver</string>
-    <string name="update_auto_hint">Günde en fazla bir kez GitHub\'a bakılır. Sen istemeden hiçbir şey indirilmez.</string>
+    <string name="update_auto_hint">Güncellemeler otomatik denetlenir.</string>
     <string name="update_check_failed">GitHub\'a ulaşılamadı. İnternet bağlantını denetleyip yeniden dene.</string>
     <string name="update_download_failed">İndirme tamamlanamadı. Bağlantını ve boş alanı denetleyip yeniden dene.</string>
     <string name="update_damaged">İndirilen dosya bozuk çıktı ve kurulmadı. Yeniden dene.</string>
