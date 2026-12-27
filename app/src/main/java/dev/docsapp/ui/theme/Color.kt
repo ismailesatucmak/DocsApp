@@ -33,6 +33,10 @@ internal val LightColors = lightColorScheme(
     outlineVariant = Color(0xFFE8E5DC),
     error = Color(0xFFB42318),
     onError = Color(0xFFFFFFFF),
+    // Snackbars.
+    inverseSurface = Color(0xFF2E2D2A),
+    inverseOnSurface = Color(0xFFF7F6F2),
+    inversePrimary = Color(0xFF2DD4BF),
 )
 
 internal val DarkColors = darkColorScheme(
@@ -59,6 +63,9 @@ internal val DarkColors = darkColorScheme(
     outlineVariant = Color(0xFF2E2F2B),
     error = Color(0xFFF97066),
     onError = Color(0xFF2B0B08),
+    inverseSurface = Color(0xFFECEAE4),
+    inverseOnSurface = Color(0xFF1C1B19),
+    inversePrimary = Color(0xFF0F766E),
 )
 
 @Immutable

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { MountedPptViewer, PptViewerRuntime } from '@file-viewer/ppt'
 import { StatusView } from '../components/StatusView'
 import { mark } from '../timing'
+import { usePinchZoom } from '../zoom/usePinchZoom'
 import type { RendererProps } from './types'
 import './legacy-ppt.css'
 
@@ -28,8 +29,11 @@ async function loadRuntime(): Promise<PptViewerRuntime> {
 
 export default function LegacyPptRenderer({ bytes, onReady }: RendererProps) {
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(false)
+
+  usePinchZoom({ scrollerRef, stageRef, contentRef: hostRef, layout: 'fill', layoutKey: bytes, blocks: '.legacy-ppt__deck > section' })
 
   useEffect(() => {
     const host = hostRef.current
@@ -68,7 +72,9 @@ export default function LegacyPptRenderer({ bytes, onReady }: RendererProps) {
   return (
     <div className="renderer legacy-ppt">
       <div ref={scrollerRef} className="legacy-ppt__scroller">
-        <div ref={hostRef} className="legacy-ppt__host" />
+        <div className="zoom-stage" ref={stageRef}>
+          <div ref={hostRef} className="legacy-ppt__host" />
+        </div>
       </div>
     </div>
   )

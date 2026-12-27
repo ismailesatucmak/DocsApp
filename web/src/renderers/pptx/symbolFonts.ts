@@ -9,9 +9,9 @@ type SymbolFont = 'Wingdings' | 'Wingdings 2' | 'Wingdings 3' | 'Symbol'
 // Keyed by the character code in the font (0x20–0xFF); Office may also write it as U+F000 + code.
 const MAPS: Record<SymbolFont, Record<number, string>> = {
   Wingdings: {
-    0x6c: '●', 0x6d: '❍', 0x6e: '■', 0x6f: '□', 0x70: '◻', 0x71: '❑', 0x72: '❒', 0x73: '⬧', 0x74: '⧫',
+    0x4a: '☺', 0x4c: '☹', 0x6c: '●', 0x6d: '❍', 0x6e: '■', 0x6f: '□', 0x70: '◻', 0x71: '❑', 0x72: '❒', 0x73: '⬧', 0x74: '⧫',
     0x75: '◆', 0x76: '❖', 0x77: '⬥', 0x9f: '•', 0xa1: '○', 0xa2: '◯', 0xa4: '◉', 0xa7: '▪', 0xa8: '◻',
-    0xd8: '➢', 0xdf: '⇦', 0xe0: '⇨', 0xe8: '➔', 0xf0: '⇨', 0xfb: '✘', 0xfc: '✔', 0xfd: '☒', 0xfe: '☑',
+    0xd8: '➢', 0xdf: '←', 0xe0: '→', 0xe1: '↑', 0xe2: '↓', 0xe8: '➔', 0xef: '⇦', 0xf0: '⇨', 0xfb: '✘', 0xfc: '✔', 0xfd: '☒', 0xfe: '☑',
   },
   'Wingdings 2': {
     0x50: '✓', 0x4f: '✗', 0x97: '●', 0x98: '■', 0x9e: '◆', 0xa2: '◼', 0xa3: '▪',
@@ -44,6 +44,36 @@ export function mapSymbolText(fontFamily: string, text: string): string {
   }).join('')
 }
 
+const PRIVATE_SYMBOLS = /[\uf020-\uf0ff]/g
+
+/**
+ * Symbols typed inside ordinary text ("-->" autocorrected to an arrow) keep the text's font; only the U+F0xx code
+ * marks them. They come from Wingdings.
+ */
+export const mapInlineSymbols = (text: string): string =>
+  text.replace(PRIVATE_SYMBOLS, (ch) => mapSymbolText('Wingdings', ch))
+
+function fixInlineSymbols(root: Node): void {
+  const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  for (let node: Node | null = root.nodeType === Node.TEXT_NODE ? root : texts.nextNode(); node; node = texts.nextNode()) {
+    const text = node as Text
+    const mapped = mapInlineSymbols(text.data)
+    if (mapped !== text.data) text.data = mapped
+  }
+}
+
+/** The renderer rewrites some lines after a slide is shown (justified text), bringing the original codes back. */
+export function keepInlineSymbolsFixed(host: HTMLElement): () => void {
+  const observer = new MutationObserver((changes) => {
+    for (const change of changes) {
+      if (change.type === 'characterData') fixInlineSymbols(change.target)
+      else change.addedNodes.forEach(fixInlineSymbols)
+    }
+  })
+  observer.observe(host, { subtree: true, childList: true, characterData: true })
+  return () => observer.disconnect()
+}
+
 /** System fonts with the arrows, checks and geometric shapes (Noto on Android, Segoe on Windows). */
 export const SYMBOL_FALLBACK_STACK = "'Noto Sans Symbols 2', 'Noto Sans Symbols', 'Segoe UI Symbol', sans-serif"
 
@@ -70,6 +100,7 @@ export function fixSlideSymbols(slide: HTMLElement): void {
     element.textContent = mapSymbolText(family, element.textContent ?? '')
     element.style.fontFamily = SYMBOL_FALLBACK_STACK
   }
+  fixInlineSymbols(slide)
   for (const bullet of slide.querySelectorAll<HTMLElement>('[style*="position: absolute"][style*="width"]')) {
     const paragraph = bullet.parentElement
     // Bullets: a childless, unwrapped text box placed in the paragraph's hanging indent.

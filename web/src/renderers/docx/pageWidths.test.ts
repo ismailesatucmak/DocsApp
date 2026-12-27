@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { fitZoomForWidest, pageWidths } from './pageWidths'
+import { pageWidths } from './pageWidths'
 
 const docx = (body: string) =>
   zipSync({ 'word/document.xml': strToU8(`<w:document xmlns:w="w"><w:body>${body}</w:body></w:document>`) })
@@ -23,16 +23,5 @@ describe('pageWidths', () => {
   it('returns nothing it cannot read', () => {
     expect(pageWidths(new Uint8Array([1, 2, 3]))).toBeNull()
     expect(pageWidths(docx('<w:p/>'))).toBeNull()
-  })
-})
-
-describe('fitZoomForWidest', () => {
-  it('scales the fitted zoom so the widest page fits instead of the first', () => {
-    // The editor fitted the 794px first page at 0.42; a 1123px page needs 0.42 * 794 / 1123.
-    expect(fitZoomForWidest({ fitZoom: 0.42, first: 794, widest: 1123 })).toBeCloseTo(0.297, 3)
-  })
-
-  it('keeps the fitted zoom when the first page is already the widest', () => {
-    expect(fitZoomForWidest({ fitZoom: 0.42, first: 1123, widest: 1123 })).toBe(0.42)
   })
 })

@@ -17,9 +17,13 @@
   overscroll-behavior: contain;
 }
 
+/* Outside the zoomed element, so enlarging the text doesn't enlarge the margins too. */
+.text__stage {
+  padding: 20px 20px 96px;
+}
+
 .text__body {
-  margin: 0;
-  padding: 20px 20px 48px;
+  margin: 0 auto;
   max-width: 72ch;
   font: 400 16px/1.65 var(--font);
   color: var(--on-surface);
@@ -28,6 +32,7 @@
 }
 
 .text__body--mono {
+  margin: 0;
   max-width: none;
   font: 400 13px/1.6 ui-monospace, 'Cascadia Mono', 'Roboto Mono', 'Droid Sans Mono', monospace;
   white-space: pre;

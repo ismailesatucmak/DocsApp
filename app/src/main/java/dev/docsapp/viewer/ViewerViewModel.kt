@@ -79,8 +79,9 @@ class ViewerViewModel(
             val document = withContext(Dispatchers.IO) { runCatching { resolver.describe(uri) }.getOrNull() }
             if (document == null) {
                 _state.value = ViewerState.Failed
-                // A recent/favorite that can no longer be read would fail forever; drop it.
-                store.forget(uri.toString())
+                // Only the automatic history drops it: favorites and folders are the user's own lists, and the file
+                // may come back (SD card, renewed permission).
+                store.forgetRecent(uri.toString())
                 return@launch
             }
             _state.value = ViewerState.Ready(document)
@@ -124,7 +125,7 @@ class ViewerViewModel(
     }
 
     fun onSaveFailed(reason: String) {
-        val target = pendingTarget ?: SaveTarget.Copy
+        val target = pendingTarget ?: return
         pendingTarget = null
         _edit.update { it.copy(saving = false) }
         viewModelScope.launch { _events.send(ViewerEvent.Message(failureText(target, reason))) }

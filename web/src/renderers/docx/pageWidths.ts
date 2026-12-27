@@ -23,11 +23,3 @@ export function pageWidths(bytes: Uint8Array): PageWidths | null {
     return null
   }
 }
-
-/**
- * The editor's page-width fit only looks at the first page, so a later landscape section ran off the screen.
- * Same room, wider page: scale the fitted zoom down by the width ratio.
- */
-export function fitZoomForWidest({ fitZoom, first, widest }: { fitZoom: number } & PageWidths): number {
-  return widest > first ? (fitZoom * first) / widest : fitZoom
-}

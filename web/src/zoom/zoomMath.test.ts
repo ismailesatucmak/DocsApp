@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampScale, scrollAfterZoom, stepScale, zoomLimits } from './zoomMath'
+import { clampScale, scrollAfterZoom, stepScale, zoomLimits, scaleAfterResize } from './zoomMath'
 
 describe('clampScale', () => {
   it('keeps the scale inside the limits', () => {
@@ -44,5 +44,20 @@ describe('zoomLimits', () => {
 
   it('never goes below 10%', () => {
     expect(zoomLimits({ viewport: 400, natural: 100000 }).min).toBe(0.1)
+  })
+})
+
+describe('scaleAfterResize', () => {
+  it('keeps enlarged text the same size when the screen turns', () => {
+    expect(scaleAfterResize(3, 400, 900)).toBeCloseTo(4 / 3)
+    expect(scaleAfterResize(4 / 3, 900, 400)).toBeCloseTo(3)
+  })
+
+  it('never drops below the full page width', () => {
+    expect(scaleAfterResize(1.5, 400, 900)).toBe(1)
+  })
+
+  it('leaves fitted pages fitted', () => {
+    expect(scaleAfterResize(1, 900, 400)).toBe(1)
   })
 })

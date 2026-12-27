@@ -6,13 +6,16 @@
 .pdf__scroller {
   flex: 1;
   min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: auto;
+  padding: 12px 12px 72px;
+  overscroll-behavior: contain;
+}
+
+.pdf__pages {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 12px 12px 72px;
-  overscroll-behavior: contain;
+  margin: 0 auto;
 }
 
 .pdf__page {

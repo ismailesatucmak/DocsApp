@@ -5,8 +5,11 @@
 .pptx__scroller {
   flex: 1;
   min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: auto;
   padding: 12px 12px 32px;
   overscroll-behavior: contain;
+}
+
+.pptx__host {
+  margin: 0 auto;
 }

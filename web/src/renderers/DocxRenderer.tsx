@@ -7,12 +7,12 @@ import { isUserEdit, looksLikeDocx, type ChangeLike } from '../editing/editing'
 import { postDocument, postEvent, registerViewerApi } from '../editing/bridge'
 import { MobileToolbar } from './docx/MobileToolbar'
 import { aptosFonts } from './docx/aptosFonts'
-import { fitZoomForWidest, pageWidths, type PageWidths } from './docx/pageWidths'
+import { pageWidths } from './docx/pageWidths'
+import { PAGE_SELECTOR, useDocxZoom } from './docx/useDocxZoom'
 import type { RendererProps } from './types'
 
 const FIT_PAGE_WIDTH = { type: 'fit', fit: 'pageWidth' } as const
 const FIXED_ZOOM = { type: 'fixed' } as const
-const PAGE_SELECTOR = '.docx-page'
 
 /** Resolves on the first frame after a page element exists inside [root]. */
 function whenFirstPagePainted(root: HTMLElement, done: () => void): () => void {
@@ -30,39 +30,6 @@ function whenFirstPagePainted(root: HTMLElement, done: () => void): () => void {
     observer.disconnect()
     cancelAnimationFrame(frame)
   }
-}
-
-/**
- * The editor fits the FIRST page's width; when a later section is wider (portrait pages, then landscape ones),
- * hold a fixed zoom that fits the widest page instead, and recompute it when the screen rotates.
- */
-function useWidestPageFit(rootRef: React.RefObject<HTMLDivElement | null>, widths: PageWidths | null) {
-  const [zoom, setZoom] = useState<number | null>(null)
-  const gutterRef = useRef<number | null>(null)
-  const mixed = widths !== null && widths.widest > widths.first + 1
-
-  /** Measures the fitted first page and switches to the widest-page zoom; true when it changed the zoom. */
-  const refit = useCallback(() => {
-    const root = rootRef.current
-    const page = root?.querySelector<HTMLElement>(PAGE_SELECTOR)
-    if (!mixed || !root || !page || !widths) return false
-    const fitZoom = page.getBoundingClientRect().width / widths.first
-    gutterRef.current = root.clientWidth - page.getBoundingClientRect().width
-    setZoom(fitZoomForWidest({ fitZoom, ...widths }))
-    return true
-  }, [rootRef, mixed, widths])
-
-  useEffect(() => {
-    if (!mixed || !widths) return
-    const onResize = () => {
-      const root = rootRef.current
-      if (root && gutterRef.current !== null) setZoom((root.clientWidth - gutterRef.current) / widths.widest)
-    }
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [rootRef, mixed, widths])
-
-  return { zoom, refit }
 }
 
 /** Lives inside the editor root so it can reach the editor instance for saving. */
@@ -109,7 +76,7 @@ export default function DocxRenderer({ bytes, onReady }: RendererProps) {
   const fonts = useFonts(packagedFonts(), aptos)
   const rootRef = useRef<HTMLDivElement>(null)
   const widths = useMemo(() => pageWidths(bytes), [bytes])
-  const { zoom, refit } = useWidestPageFit(rootRef, widths)
+  const { zoom, start: startZoom } = useDocxZoom(rootRef, widths)
   const [editing, setEditing] = useState(false)
   const editingRef = useRef(false)
   editingRef.current = editing
@@ -136,10 +103,10 @@ export default function DocxRenderer({ bytes, onReady }: RendererProps) {
     whenFirstPagePainted(root, () => {
       mark('docx first page painted')
       // Keep the loading overlay up while a wider later section re-fits the zoom.
-      if (refit()) requestAnimationFrame(() => requestAnimationFrame(() => onReady()))
+      if (startZoom()) requestAnimationFrame(() => requestAnimationFrame(() => onReady()))
       else onReady()
     })
-  }, [onReady, refit])
+  }, [onReady, startZoom])
 
   return (
     <div className={`renderer renderer--docx${editing ? ' is-editing' : ''}`} ref={rootRef}>

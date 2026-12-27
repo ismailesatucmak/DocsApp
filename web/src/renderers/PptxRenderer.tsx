@@ -5,7 +5,8 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { StatusView } from '../components/StatusView'
 import { latinFontsInPptx, OFFICE_SUBSTITUTES } from '../fonts/officeFonts'
 import { mark } from '../timing'
-import { fixSlideSymbols } from './pptx/symbolFonts'
+import { fixSlideSymbols, keepInlineSymbolsFixed } from './pptx/symbolFonts'
+import { usePinchZoom } from '../zoom/usePinchZoom'
 import type { RendererProps } from './types'
 import './pptx.css'
 
@@ -32,8 +33,11 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
  */
 export default function PptxRenderer({ bytes, onReady }: RendererProps) {
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(false)
+
+  usePinchZoom({ scrollerRef, stageRef, contentRef: hostRef, layout: 'fill', layoutKey: bytes, blocks: '[data-slide-index]' })
 
   useEffect(() => {
     const host = hostRef.current
@@ -41,6 +45,7 @@ export default function PptxRenderer({ bytes, onReady }: RendererProps) {
     if (!host || !scroller) return
     const abort = new AbortController()
     let viewer: PptxViewer | undefined
+    const releaseSymbols = keepInlineSymbolsFixed(host)
 
     PptxViewer.open(toArrayBuffer(bytes), host, {
       zipLimits: RECOMMENDED_ZIP_LIMITS,
@@ -71,6 +76,7 @@ export default function PptxRenderer({ bytes, onReady }: RendererProps) {
       })
     return () => {
       abort.abort()
+      releaseSymbols()
       viewer?.destroy()
     }
   }, [bytes, onReady])
@@ -81,7 +87,9 @@ export default function PptxRenderer({ bytes, onReady }: RendererProps) {
   return (
     <div className="renderer pptx">
       <div className="pptx__scroller" ref={scrollerRef}>
-        <div ref={hostRef} className="pptx__host" />
+        <div className="zoom-stage" ref={stageRef}>
+          <div ref={hostRef} className="pptx__host" />
+        </div>
       </div>
     </div>
   )

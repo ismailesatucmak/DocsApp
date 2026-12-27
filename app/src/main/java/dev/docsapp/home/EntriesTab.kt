@@ -34,7 +34,7 @@ fun EntriesTab(
     onAddToFolder: (RecentEntry) -> Unit,
 ) {
     val context = LocalContext.current
-    val now = remember { System.currentTimeMillis() }
+    val now = remember(entries) { System.currentTimeMillis() }
     LazyColumn(contentPadding = PaddingValues(bottom = LIST_BOTTOM_PADDING)) {
         item(key = "title") { ScreenTitle(title) }
         if (entries.isEmpty()) {

@@ -71,6 +71,9 @@
     <string name="unsaved_body">Yaptığın değişiklikleri kaydetmek ister misin?</string>
     <string name="unsaved_discard">Kaydetmeden çık</string>
 
+    <string name="unsaved_replace_body">Yeni dosya açılırsa bu belgede yaptığın değişiklikler kaybolur.</string>
+    <string name="unsaved_replace">Kaydetmeden aç</string>
+
     <string name="find_open">Belgede ara</string>
     <string name="find_hint">Belgede ara</string>
     <string name="find_close">Aramayı kapat</string>
@@ -82,6 +85,9 @@
 
     <string name="viewer_error_title">Dosya açılamadı</string>
     <string name="viewer_error_message">Dosya taşınmış, silinmiş ya da okuma izni kaldırılmış olabilir.</string>
+    <string name="viewer_crashed_title">Belge kapandı</string>
+    <string name="viewer_crashed_message">Telefonun belleği bu belgeye yetmedi. Diğer uygulamaları kapatıp yeniden açmayı dene.</string>
+    <string name="viewer_reopen">Yeniden aç</string>
     <string name="tab_folders">Klasörler</string>
     <string name="folders_title">Klasörler</string>
     <string name="folders_empty_title">Henüz klasör yok</string>

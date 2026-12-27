@@ -1,6 +1,7 @@
 import type ExcelJS from 'exceljs'
 import { strFromU8, unzipSync } from 'fflate'
 import { decodeText } from '../text/decodeText'
+import { normalizeStyles } from './normalizeStyles'
 import type { SheetModel } from './sheetModel'
 
 export interface ParsedWorkbook {
@@ -36,7 +37,10 @@ export async function parseWorkbook(bytes: Uint8Array, ext: string): Promise<Par
     // ExcelJS keeps fills, fonts and alignment; SheetJS Community drops styles.
     const [{ default: ExcelJS }, { fromExcelJs }] = await Promise.all([import('exceljs'), import('./sheetModel')])
     const workbook = new ExcelJS.Workbook()
-    await workbook.xlsx.load(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)
+    const readable = normalizeStyles(bytes)
+    await workbook.xlsx.load(
+      readable.buffer.slice(readable.byteOffset, readable.byteOffset + readable.byteLength) as ArrayBuffer,
+    )
     return { sheets: fromExcelJs(workbook), excel: workbook, staleFormulas: requestsFullCalc(bytes) }
   }
   const [XLSX, { fromSheetJs }] = await Promise.all([import('xlsx'), import('./sheetModel')])

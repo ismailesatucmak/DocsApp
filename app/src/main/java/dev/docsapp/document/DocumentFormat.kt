@@ -40,8 +40,12 @@ private val MIME_TO_EXTENSION: Map<String, String> = mapOf(
 
 val SUPPORTED_MIME_TYPES: Array<String> = MIME_TO_EXTENSION.keys.toTypedArray()
 
+private const val MAX_EXTENSION_LENGTH = 5
+
 fun resolveExtension(displayName: String, mimeType: String?): String {
-    val fromName = displayName.substringAfterLast('.', missingDelimiterValue = "")
-    if (fromName.isNotEmpty() && fromName.length <= 5) return fromName.lowercase()
-    return mimeType?.let { MIME_TO_EXTENSION[it.lowercase()] } ?: ""
+    val fromName = displayName.substringAfterLast('.', missingDelimiterValue = "").lowercase()
+    if (FileFamily.fromExtension(fromName) != FileFamily.Other) return fromName
+    // "Rapor v1.2" shared as a PDF: the dot is part of the name, the MIME type knows better.
+    val fromMime = mimeType?.let { MIME_TO_EXTENSION[it.lowercase()] }
+    return fromMime ?: fromName.takeIf { it.length <= MAX_EXTENSION_LENGTH }.orEmpty()
 }

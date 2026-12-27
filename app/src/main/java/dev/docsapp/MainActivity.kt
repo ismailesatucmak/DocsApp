@@ -1,6 +1,7 @@
 package dev.docsapp
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -26,6 +27,13 @@ class MainActivity : ComponentActivity() {
                 DocsNavHost(incomingDocuments = incomingDocuments.receiveAsFlow())
             }
         }
+    }
+
+    // Rotation, resizing and the dark-mode switch keep this activity: recreating it would reload the open document,
+    // lose the reading position and drop unsaved edits. Only the system bar icons need to follow the new theme.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        enableEdgeToEdge()
     }
 
     override fun onNewIntent(intent: Intent) {

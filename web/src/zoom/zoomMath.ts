@@ -22,6 +22,14 @@ export function scrollAfterZoom({ scroll, focusInContent, ratio }: { scroll: num
   return Math.max(0, scroll + focusInContent * (ratio - 1))
 }
 
+/**
+ * Scale after the screen width changed, for content whose 100% is the screen width. Enlarged text keeps its size
+ * (rotating to landscape shows more of the line instead of bigger letters); fitted pages keep fitting.
+ */
+export function scaleAfterResize(scale: number, oldWidth: number, newWidth: number): number {
+  return scale <= 1 || oldWidth <= 0 || newWidth <= 0 ? scale : Math.max(1, (scale * oldWidth) / newWidth)
+}
+
 /** [fit] shows the full content width; zooming out may go that far (or to half size), never below 10%. */
 export function zoomLimits({ viewport, natural }: { viewport: number; natural: number }): ZoomLimits & { fit: number } {
   const fit = natural > 0 ? viewport / natural : 1

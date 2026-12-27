@@ -2,6 +2,7 @@ package dev.docsapp.document
 
 import android.content.ContentResolver
 import android.net.Uri
+import java.io.FileNotFoundException
 import android.provider.OpenableColumns
 
 data class OpenedDocument(
@@ -14,7 +15,10 @@ data class OpenedDocument(
     val family: FileFamily get() = FileFamily.fromExtension(extension)
 }
 
-/** Reads display metadata for a content:// or file:// URI. Must be called off the main thread. */
+/**
+ * Reads display metadata for a content:// or file:// URI. Must be called off the main thread.
+ * Throws when the document no longer exists or can't be read.
+ */
 fun ContentResolver.describe(uri: Uri): OpenedDocument {
     val mimeType = runCatching { getType(uri) }.getOrNull()
     var name: String? = null
@@ -31,6 +35,8 @@ fun ContentResolver.describe(uri: Uri): OpenedDocument {
             }
         }
     }
+    // No metadata: either a bare provider or a file that no longer exists. Opening it tells them apart (throws).
+    if (name == null) openInputStream(uri)?.close() ?: throw FileNotFoundException("No content for $uri")
     val displayName = name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Belge"
     return OpenedDocument(
         uri = uri,

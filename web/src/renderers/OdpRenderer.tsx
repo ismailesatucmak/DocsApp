@@ -1,6 +1,7 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { StatusView } from '../components/StatusView'
 import { parseOdp, type OdpSlide } from '../odp/parseOdp'
+import { usePinchZoom } from '../zoom/usePinchZoom'
 import type { RendererProps } from './types'
 import './odp.css'
 
@@ -16,6 +17,11 @@ function parseSafely(bytes: Uint8Array): OdpSlide[] | null {
 export default function OdpRenderer({ bytes, onReady }: RendererProps) {
   const slides = useMemo(() => parseSafely(bytes), [bytes])
 
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const slidesRef = useRef<HTMLDivElement>(null)
+  usePinchZoom({ scrollerRef, stageRef, contentRef: slidesRef, layout: 'wrap', layoutKey: slides, blocks: '.odp__slide' })
+
   useEffect(() => {
     requestAnimationFrame(() => onReady())
   }, [onReady])
@@ -25,7 +31,9 @@ export default function OdpRenderer({ bytes, onReady }: RendererProps) {
   }
   return (
     <div className="renderer odp">
-      <div className="odp__scroller">
+      <div className="odp__scroller" ref={scrollerRef}>
+        <div ref={stageRef}>
+          <div ref={slidesRef}>
         <p className="odp__notice" role="note">
           Basitleştirilmiş görünüm: yerleşim ve renkler gösterilmez. Asıl görünüm için menüden "Başka uygulamada aç".
         </p>
@@ -58,6 +66,8 @@ export default function OdpRenderer({ bytes, onReady }: RendererProps) {
             ))}
           </section>
         ))}
+          </div>
+        </div>
       </div>
     </div>
   )

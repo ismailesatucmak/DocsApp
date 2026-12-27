@@ -111,6 +111,41 @@ describe('fromExcelJs', () => {
     expect(sheet.rowsTruncated).toBe(true)
     expect(sheet.colsTruncated).toBe(false)
   })
+
+  it('reads vertical alignment, row heights, hidden rows and hidden columns', async () => {
+    const wb = await excelJsWorkbook((ws) => {
+      ws.getCell('A1').value = 'x'
+      ws.getCell('A1').alignment = { vertical: 'middle' }
+      ws.getCell('C3').value = 'y'
+      ws.getRow(1).height = 30
+      ws.getCell('A2').value = 'gizli'
+      ws.getRow(2).hidden = true
+      ws.getColumn(2).hidden = true
+    })
+    const [sheet] = fromExcelJs(wb)
+    expect(sheet.rows[0][0].style?.verticalAlign).toBe('middle')
+    expect(sheet.rowHeights?.[0]).toBe(40)
+    expect([...sheet.hiddenRows!]).toEqual([1])
+    expect([...sheet.hiddenCols!]).toEqual([1])
+  })
+
+  it("draws a neighbour's left or top border on the shared edge, also around merged cells", async () => {
+    const wb = await excelJsWorkbook((ws) => {
+      ws.getCell('A1').value = 'birleşik'
+      ws.mergeCells('A1:B1')
+      ws.getCell('C1').border = { left: { style: 'medium', color: { argb: 'FFFF0000' } } }
+      ws.getCell('A2').border = { top: { style: 'thin' } }
+    })
+    const [merged] = fromExcelJs(wb)[0].rows[0]
+    expect(merged.edgeRight).toEqual({ width: 2, line: 'solid', color: '#FF0000' })
+    expect(merged.edgeBottom).toEqual({ width: 1, line: 'solid' })
+  })
+})
+
+describe('resolveColor (plain RGB)', () => {
+  it('accepts six-digit colours without alpha', () => {
+    expect(resolveColor({ argb: 'C0C0C0' })).toBe('#C0C0C0')
+  })
 })
 
 describe('fromSheetJs', () => {

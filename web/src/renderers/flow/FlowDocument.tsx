@@ -41,7 +41,7 @@ export function FlowDocument({ build, onReady, label, errorTitle }: FlowDocument
   const [failed, setFailed] = useState(false)
   const [built, setBuilt] = useState(false)
 
-  usePinchZoom({ scrollerRef, stageRef, contentRef: sheetRef, initial: 'fit', layoutKey: built })
+  usePinchZoom({ scrollerRef, stageRef, contentRef: sheetRef, layout: 'fit', layoutKey: built, blocks: '.flow__sheet' })
 
   useEffect(() => {
     const sheet = sheetRef.current

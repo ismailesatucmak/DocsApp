@@ -8,6 +8,7 @@ import android.util.Log
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -74,9 +75,9 @@ fun DocumentWebView(
                     minimumFontSize = 1
                     minimumLogicalFontSize = 1
                     textZoom = 100
-                    setSupportZoom(true)
-                    builtInZoomControls = true
-                    displayZoomControls = false
+                    // The viewer zooms the document inside its own scroller. Page zoom on top of that would need a
+                    // second finger to move around, because one finger only reaches the inner scroller.
+                    setSupportZoom(false)
                 }
                 if (context.isDebuggable()) {
                     WebView.setWebContentsDebuggingEnabled(true)
@@ -91,6 +92,13 @@ fun DocumentWebView(
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                         assetLoader.shouldInterceptRequest(request.url)
 
+                    // Without this Android kills the whole app when a huge document exhausts the renderer's memory.
+                    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                        Log.e(CONSOLE_TAG, "Renderer gone, crashed=${detail.didCrash()}")
+                        controller.onRendererGone()
+                        return true
+                    }
+
                     // Links inside documents must not navigate the viewer away.
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
                 }
@@ -99,6 +107,10 @@ fun DocumentWebView(
                 controller.webView = this
                 loadUrl(viewerUrl(document, darkTheme, debug = context.isDebuggable(), binaryBridge = bridge.binary))
             }
+        },
+        update = { webView ->
+            webView.setBackgroundColor(backgroundColor.toArgb())
+            controller.applyTheme(darkTheme)
         },
         onRelease = { webView ->
             controller.webView = null

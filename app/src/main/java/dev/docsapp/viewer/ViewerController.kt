@@ -31,19 +31,28 @@ class ViewerController {
     /** Receives editor output and save failures; set by the screen that owns the save flow. */
     var onDocumentBytes: ((ByteArray) -> Unit)? = null
     var onSaveFailed: ((String) -> Unit)? = null
+    var onCrashed: (() -> Unit)? = null
 
-    fun zoomIn() = zoom(step = 1) { it.zoomIn() }
-    fun zoomOut() = zoom(step = -1) { it.zoomOut() }
+    /** The WebView's renderer died, usually out of memory; its page and any edits are gone. */
+    internal fun onRendererGone() {
+        editing = false
+        dirty = false
+        onSaveFailed?.invoke("renderer-gone")
+        onCrashed?.invoke()
+    }
 
-    /**
-     * Sheets and converted documents zoom their own scroller (window.__docsappZoom); everything else uses the
-     * WebView's page zoom.
-     */
-    private fun zoom(step: Int, pageZoom: (WebView) -> Unit) {
-        val view = webView ?: return
-        view.evaluateJavascript(
-            "(function(){var z=window.__docsappZoom;if(!z)return false;z.step($step);return true})()",
-        ) { handled -> if (handled != "true") pageZoom(view) }
+    fun zoomIn() = zoom(step = 1)
+    fun zoomOut() = zoom(step = -1)
+
+    /** Every renderer zooms its own scroller and registers window.__docsappZoom (web/src/zoom). */
+    private fun zoom(step: Int) {
+        webView?.evaluateJavascript("window.__docsappZoom && window.__docsappZoom.step($step)", null)
+    }
+
+    /** Switches the open document's colours when the system theme changes; nothing is reloaded. */
+    internal fun applyTheme(dark: Boolean) {
+        val theme = if (dark) "dark" else "light"
+        webView?.evaluateJavascript("document.documentElement.dataset.theme = '$theme'", null)
     }
 
     /** Searches the rendered DOM text (DOCX, sheets, slides, text). PDF pages are canvases and have no DOM text. */

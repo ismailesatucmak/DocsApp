@@ -34,6 +34,11 @@
   background: var(--cell-bg);
 }
 
+/* Hidden in Excel: takes no space, but merged cells across it keep working. */
+.sheet__table .is-collapsed {
+  visibility: collapse;
+}
+
 .sheet__index-col {
   width: 44px;
 }

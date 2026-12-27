@@ -49,6 +49,7 @@ import dev.docsapp.library.formatRelative
 import dev.docsapp.library.formatSize
 import dev.docsapp.ui.components.MessageState
 import dev.docsapp.ui.openWithOtherApp
+import dev.docsapp.ui.isCompactHeight
 import dev.docsapp.ui.shareDocument
 
 private const val RECENTS_ON_HOME = 10
@@ -65,7 +66,7 @@ fun DocumentsTab(
     onAddToFolder: (DocumentItem) -> Unit,
 ) {
     val context = LocalContext.current
-    val now = remember { System.currentTimeMillis() }
+    val now = remember(state.recents) { System.currentTimeMillis() }
     val browsing = state.query.text.isBlank() && state.query.family == null
 
     // Back clears the selection first, then an active search/filter, before leaving the app.
@@ -190,7 +191,7 @@ private fun SortOrder.labelRes(): Int = when (this) {
 
 @Composable
 internal fun ScreenTitle(title: String, eyebrow: String? = null) {
-    Spacer(Modifier.height(28.dp))
+    Spacer(Modifier.height(if (isCompactHeight()) 8.dp else 28.dp))
     if (eyebrow != null) {
         Text(
             eyebrow.uppercase(),

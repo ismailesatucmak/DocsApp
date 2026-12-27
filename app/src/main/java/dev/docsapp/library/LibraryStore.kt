@@ -29,6 +29,8 @@ class LibraryStore(context: Context) {
 
     suspend fun toggleFavorite(entry: RecentEntry) = update(FAVORITES) { it.toggled(entry) }
 
+    suspend fun forgetRecent(uri: String) = update(RECENTS) { it.without(uri) }
+
     /** Drops a URI everywhere, e.g. after the file was deleted. */
     suspend fun forget(uri: String) = updateAll({ it.without(uri) }, { it.withoutUri(uri) })
 

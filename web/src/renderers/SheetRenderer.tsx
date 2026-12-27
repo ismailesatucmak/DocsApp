@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { StatusView } from '../components/StatusView'
-import { MAX_COLS, MAX_ROWS, type SheetCell, type SheetModel } from '../sheet/sheetModel'
+import { MAX_COLS, MAX_ROWS, type CellEdge, type SheetCell, type SheetModel } from '../sheet/sheetModel'
 import { parseWorkbook, type ParsedWorkbook } from '../sheet/parseWorkbook'
 import { useSheetEditing, type CellPosition } from '../sheet/useSheetEditing'
 import { mark } from '../timing'
@@ -25,9 +25,13 @@ function columnLabel(index: number): string {
   return label
 }
 
+/** Black lines follow the text colour so they stay visible in the dark theme, unless the cell has its own fill. */
+const edgeCss = (edge: CellEdge | undefined, background: string | undefined) =>
+  edge && `${edge.width}px ${edge.line} ${edge.color ?? (background ? '#1c1b19' : 'var(--on-surface)')}`
+
 function cellStyle(cell: SheetCell): CSSProperties | undefined {
   const s = cell.style
-  if (!s && !cell.numeric) return undefined
+  if (!s && !cell.numeric && !cell.edgeRight && !cell.edgeBottom) return undefined
   const decoration = [s?.underline && 'underline', s?.strike && 'line-through'].filter(Boolean).join(' ')
   return {
     fontWeight: s?.bold ? 700 : undefined,
@@ -37,6 +41,9 @@ function cellStyle(cell: SheetCell): CSSProperties | undefined {
     background: s?.background,
     textAlign: s?.align ?? (cell.numeric ? 'right' : undefined),
     whiteSpace: s?.wrap ? 'pre-wrap' : undefined,
+    verticalAlign: s?.verticalAlign,
+    borderRight: edgeCss(cell.edgeRight, s?.background),
+    borderBottom: edgeCss(cell.edgeBottom, s?.background),
     fontSize: s?.fontSize ? `${Math.round(s.fontSize * 1.333)}px` : undefined,
   }
 }
@@ -51,7 +58,8 @@ function useProgressiveRows(total: number) {
     if (!sentinel || shown >= total) return
     const observer = new IntersectionObserver(
       (entries) => entries.some((e) => e.isIntersecting) && setShown((n) => Math.min(total, n + ROW_BATCH)),
-      { rootMargin: PRELOAD_MARGIN },
+      // The margin only counts for the scroller itself; with the default root rows would load on arrival.
+      { root: sentinel.closest('.sheet__scroller'), rootMargin: PRELOAD_MARGIN },
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
@@ -69,17 +77,25 @@ export function truncationNotice(sheet: Pick<SheetModel, 'rowsTruncated' | 'cols
   return null
 }
 
+/** The row below [row] that isn't hidden, or [row] itself at the end of the sheet. */
+export function nextVisibleRow(sheet: Pick<SheetModel, 'rows' | 'hiddenRows'>, row: number): number {
+  for (let r = row + 1; r < sheet.rows.length; r++) if (!sheet.hiddenRows?.has(r)) return r
+  return row
+}
+
 interface RowProps {
   row: SheetCell[]
   index: number
+  height: number | undefined
+  collapsed: boolean
   edited: ReadonlyMap<number, SheetCell> | undefined
   selectedCol: number | undefined
 }
 
 /** Memoized so an edit or selection change re-renders one row, not the whole sheet. */
-const SheetRow = memo(function SheetRow({ row, index, edited, selectedCol }: RowProps) {
+const SheetRow = memo(function SheetRow({ row, index, height, collapsed, edited, selectedCol }: RowProps) {
   return (
-    <tr data-row={index}>
+    <tr data-row={index} className={collapsed ? 'is-collapsed' : undefined} style={height ? { height } : undefined}>
       <th scope="row">{index + 1}</th>
       {row.map((original, c) => {
         if (original.hidden) return null
@@ -128,7 +144,7 @@ function SheetTable({ sheet, edited, selected, onCellTap }: TableProps) {
       <colgroup>
         <col className="sheet__index-col" />
         {sheet.colWidths.map((width, i) => (
-          <col key={i} style={{ width }} />
+          <col key={i} style={{ width }} className={sheet.hiddenCols?.has(i) ? 'is-collapsed' : undefined} />
         ))}
       </colgroup>
       <thead>
@@ -147,6 +163,8 @@ function SheetTable({ sheet, edited, selected, onCellTap }: TableProps) {
             key={r}
             row={row}
             index={r}
+            height={sheet.rowHeights?.[r]}
+            collapsed={sheet.hiddenRows?.has(r) ?? false}
             edited={edited?.get(r)}
             selectedCol={selected?.row === r ? selected.col : undefined}
           />
@@ -185,7 +203,7 @@ function SheetView({ bytes, parsed }: { bytes: Uint8Array; parsed: ParsedWorkboo
   const zoomRef = useRef<HTMLDivElement>(null)
   const sheet = parsed.sheets[Math.min(active, parsed.sheets.length - 1)]
   // Starts at 100%; pinch or − zooms out until the whole table width is visible.
-  usePinchZoom({ scrollerRef, stageRef, contentRef: zoomRef, initial: 'natural', layoutKey: active })
+  usePinchZoom({ scrollerRef, stageRef, contentRef: zoomRef, layout: 'natural', layoutKey: active })
   const { editing, overrides, selected, select, commit, flushRef, setDraftChanged } = useSheetEditing({
     bytes,
     excel: parsed.excel,
@@ -229,9 +247,9 @@ function SheetView({ bytes, parsed }: { bytes: Uint8Array; parsed: ParsedWorkboo
   const handleCommit = useCallback(
     (next: boolean) => {
       commitDraft()
-      if (next && selected) select({ row: Math.min(selected.row + 1, sheet.rows.length - 1), col: selected.col })
+      if (next && selected) select({ row: nextVisibleRow(sheet, selected.row), col: selected.col })
     },
-    [commitDraft, selected, select, sheet.rows.length],
+    [commitDraft, selected, select, sheet],
   )
 
   const notice =

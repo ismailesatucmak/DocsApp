@@ -252,6 +252,21 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
   klasör); satır menüsünde "Klasöre ekle"; klasör içinde "Dosya ekle" (aramalı çoklu seçim), "Klasörden çıkar",
   yeniden adlandır, sil. `library/Folders.kt` saf fonksiyonları birim testli.
 
+### v0.10.0 (2026-12-27) — Tek parmakla gezinme, dönmede konum, Excel stilleri
+- Üstü çizili Excel: JasperReports dosyaları kapalı stilleri de yazıyor (`<strike val="false"/>`); ExcelJS etiketin varlığını
+  "açık" sayıyordu. `sheet/normalizeStyles.ts` yalnızca okuma kopyasını temizler; kayıt özgün dosyayı yamamaya devam eder.
+  exceljs'i yamamak reddedildi (testler `lib`, uygulama `dist` kullanıyor). Ayrıca 6 haneli renk, kenarlık, satır yüksekliği,
+  dikey hizalama ve gizli satır/sütun desteği.
+- Dönme: `configChanges` ile aktivite korunuyor; ekranın üstündeki yer kaydırırken kaydedilip yeni düzende geri yükleniyor
+  (`zoom/anchor.ts`; resize anında tarayıcı kaydırmayı çoktan değiştirmiş oluyor). Tema değişimi belgeyi yeniden yüklemiyor.
+- İki parmak sorunu: WebView sayfa zoom'u + iç kaydırıcı birlikte tek parmağı kilitliyordu. Sayfa zoom'u kapatıldı; her biçim
+  kendi kaydırıcısında yakınlaşıyor (`zoom/pinchGesture.ts`). DOCX editörün `zoom` özelliğini kullanır (CSS zoom imleci bozar);
+  düz metin yakınlaşınca satırları yeniden kırar; PDF yeni ölçekte keskin çizilir, uzak sayfaların belleği bırakılır.
+- Tarama: açık belgenin üstüne ikinci dosya açılmıyordu (launchSingleTop); silinmiş dosya "desteklenmiyor" görünüyordu;
+  WebView çökerse uygulama kapanmıyor; "Rapor v1.2" gibi adlarda MIME türü; PPTX metin içi Wingdings okları.
+- Yatay ekran: yan menü, kısa üst çubuk, kamera çentiği payı.
+- Bilinen: 139 MB görselli RTF (`samples/local/gorselli.rtf`) görüntüleyicinin belleğine sığmıyor; "Belge kapandı" ekranı çıkıyor.
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).

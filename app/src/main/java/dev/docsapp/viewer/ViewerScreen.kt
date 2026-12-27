@@ -57,6 +57,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.docsapp.R
+import dev.docsapp.document.FileFamily
+import dev.docsapp.ui.isCompactHeight
+import dev.docsapp.ui.screenInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.material3.Button
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.unit.Dp
 import dev.docsapp.document.OpenedDocument
 import dev.docsapp.ui.components.FileTypeBadge
 import dev.docsapp.ui.components.MessageState
@@ -66,13 +74,19 @@ import dev.docsapp.ui.shareDocument
 private val IMAGE_ONLY_EXTENSIONS = setOf("pdf", "ppt")
 
 @Composable
-fun ViewerScreen(onBack: () -> Unit, onOpenCopy: (Uri) -> Unit, viewModel: ViewerViewModel = viewModel()) {
+fun ViewerScreen(
+    onBack: () -> Unit,
+    onOpenCopy: (Uri) -> Unit,
+    onUnsavedEdits: (Boolean) -> Unit,
+    viewModel: ViewerViewModel = viewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val edit by viewModel.edit.collectAsStateWithLifecycle()
     val document = (state as? ViewerState.Ready)?.document
     val controller = remember { ViewerController() }
     val snackbar = remember { SnackbarHostState() }
     var finding by remember { mutableStateOf(false) }
+    var crashed by remember { mutableStateOf(false) }
     var unsavedPrompt by remember { mutableStateOf<AfterSave?>(null) }
 
     val save = { target: SaveTarget, after: AfterSave ->
@@ -81,7 +95,10 @@ fun ViewerScreen(onBack: () -> Unit, onOpenCopy: (Uri) -> Unit, viewModel: Viewe
     LaunchedEffect(controller) {
         controller.onDocumentBytes = viewModel::onDocumentBytes
         controller.onSaveFailed = viewModel::onSaveFailed
+        controller.onCrashed = { crashed = true }
     }
+    LaunchedEffect(controller.dirty) { onUnsavedEdits(controller.dirty) }
+    DisposableEffect(Unit) { onDispose { onUnsavedEdits(false) } }
     val scope = rememberCoroutineScope()
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -119,7 +136,8 @@ fun ViewerScreen(onBack: () -> Unit, onOpenCopy: (Uri) -> Unit, viewModel: Viewe
                 )
                 else -> {
                     // PDF pages and legacy .ppt slides are painted images without DOM text; find-in-page cannot see them.
-                    val canFind = document != null && document.extension !in IMAGE_ONLY_EXTENSIONS
+                    val canFind = document != null && document.family != FileFamily.Other &&
+                        document.extension !in IMAGE_ONLY_EXTENSIONS
                     ViewerTopBar(
                         document = document,
                         onBack = onBack,
@@ -131,6 +149,7 @@ fun ViewerScreen(onBack: () -> Unit, onOpenCopy: (Uri) -> Unit, viewModel: Viewe
         },
         snackbarHost = { SnackbarHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = screenInsets,
     ) { padding ->
         // imePadding keeps the editor's formatting toolbar and caret above the soft keyboard.
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
@@ -141,7 +160,14 @@ fun ViewerScreen(onBack: () -> Unit, onOpenCopy: (Uri) -> Unit, viewModel: Viewe
                     message = stringResource(R.string.viewer_error_message),
                     isError = true,
                 )
-                is ViewerState.Ready -> {
+                is ViewerState.Ready -> if (crashed) {
+                    MessageState(
+                        title = stringResource(R.string.viewer_crashed_title),
+                        message = stringResource(R.string.viewer_crashed_message),
+                        isError = true,
+                        action = { Button(onClick = { crashed = false }) { Text(stringResource(R.string.viewer_reopen)) } },
+                    )
+                } else {
                     DocumentWebView(
                         document = current.document,
                         darkTheme = isSystemInDarkTheme(),
@@ -150,7 +176,7 @@ fun ViewerScreen(onBack: () -> Unit, onOpenCopy: (Uri) -> Unit, viewModel: Viewe
                         modifier = Modifier.fillMaxSize(),
                     )
                     // While editing, the formatting toolbar owns the bottom edge; pinch zoom still works.
-                    if (!controller.editing) {
+                    if (!controller.editing && current.document.family != FileFamily.Other) {
                         ZoomControls(
                             onZoomOut = { controller.zoomOut() },
                             onZoomIn = { controller.zoomIn() },
@@ -177,6 +203,10 @@ fun ViewerScreen(onBack: () -> Unit, onOpenCopy: (Uri) -> Unit, viewModel: Viewe
         )
     }
 }
+
+/** The usual 64dp bar takes a sixth of a phone screen held sideways. */
+@Composable
+internal fun viewerBarHeight(): Dp = if (isCompactHeight()) 48.dp else 64.dp
 
 /** Pinch-to-zoom works too; these buttons make zoom discoverable and usable one-handed. */
 @Composable
@@ -209,6 +239,8 @@ private fun ViewerTopBar(document: OpenedDocument?, onBack: () -> Unit, onFind: 
 
     Column {
         TopAppBar(
+            expandedHeight = viewerBarHeight(),
+            windowInsets = screenInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))

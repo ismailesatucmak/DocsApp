@@ -6,15 +6,17 @@ import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
@@ -31,6 +33,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -66,6 +71,8 @@ import dev.docsapp.library.DocumentItem
 import dev.docsapp.library.Folder
 import dev.docsapp.library.RecentEntry
 import dev.docsapp.library.StorageAccess
+import dev.docsapp.ui.isWideWindow
+import dev.docsapp.ui.screenInsets
 
 @Composable
 fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewModel()) {
@@ -116,76 +123,81 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
         if (settings != null) context.startActivity(settings) else legacyPermission.launch(StorageAccess.legacyPermissions)
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        // The bottom bar consumes navigation insets itself; content only needs the status bar.
-        contentWindowInsets = WindowInsets.statusBars,
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            if (state.selecting) {
-                SelectionBar(
-                    count = state.selection.size,
-                    onClear = viewModel::clearSelection,
-                    onAddToFolder = { folderDialog = FolderDialog.AddTo(state.selectedEntries(), fromSelection = true) },
-                )
-            }
-        },
-        floatingActionButton = {
-            val openFolder = state.openFolder
-            when {
-                state.selecting -> Unit
-                state.tab == HomeTab.Folders && openFolder != null ->
-                    HomeFab(Icons.Rounded.Add, R.string.folder_add_files) { folderDialog = FolderDialog.Pick(openFolder) }
-                state.tab == HomeTab.Folders ->
-                    HomeFab(Icons.Rounded.CreateNewFolder, R.string.folder_new) { folderDialog = FolderDialog.Create(emptyList()) }
-                else -> HomeFab(Icons.Rounded.FileOpen, R.string.action_open_file) { picker.launch(SUPPORTED_MIME_TYPES) }
-            }
-        },
-        bottomBar = { HomeNavigationBar(state.tab, viewModel::selectTab) },
-    ) { padding ->
-        // Back on a secondary tab returns to "Belgeler" instead of closing the app.
-        BackHandler(enabled = state.tab != HomeTab.Documents) { viewModel.selectTab(HomeTab.Documents) }
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            when (state.tab) {
-                HomeTab.Documents -> DocumentsTab(
-                    state = state,
-                    viewModel = viewModel,
-                    onOpen = onOpenDocument,
-                    onGrantAccess = grantAccess,
-                    onRename = { renaming = it },
-                    onDelete = { deleting = it },
-                    onAddToFolder = { folderDialog = FolderDialog.AddTo(listOf(it.toEntry())) },
-                )
-                HomeTab.Recents -> EntriesTab(
-                    title = stringResource(R.string.tab_recents),
-                    entries = state.recents,
-                    favoriteUris = state.favoriteUris,
-                    emptyTitle = stringResource(R.string.empty_recents_title),
-                    emptyBody = stringResource(R.string.home_recents_empty),
-                    onOpen = onOpenDocument,
-                    onToggleFavorite = viewModel::toggleFavorite,
-                    onAddToFolder = { folderDialog = FolderDialog.AddTo(listOf(it)) },
-                )
-                HomeTab.Favorites -> EntriesTab(
-                    title = stringResource(R.string.tab_favorites),
-                    entries = state.favorites,
-                    favoriteUris = state.favoriteUris,
-                    emptyTitle = stringResource(R.string.empty_favorites_title),
-                    emptyBody = stringResource(R.string.empty_favorites_body),
-                    onOpen = onOpenDocument,
-                    onToggleFavorite = viewModel::toggleFavorite,
-                    onAddToFolder = { folderDialog = FolderDialog.AddTo(listOf(it)) },
-                )
-                HomeTab.Folders -> FoldersTab(
-                    state = state,
-                    onOpenFolder = { viewModel.openFolder(it.id) },
-                    onCloseFolder = viewModel::closeFolder,
-                    onOpenDocument = onOpenDocument,
-                    onToggleFavorite = viewModel::toggleFavorite,
-                    onRemove = viewModel::removeFromFolder,
-                    onRenameFolder = { folderDialog = FolderDialog.Rename(it) },
-                    onDeleteFolder = { folderDialog = FolderDialog.Delete(it) },
-                )
+    val wide = isWideWindow()
+    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (wide) HomeNavigationRail(state.tab, viewModel::selectTab)
+        Scaffold(
+            modifier = Modifier.weight(1f),
+            containerColor = MaterialTheme.colorScheme.background,
+            // The navigation bar or rail covers its own edge of the screen.
+            contentWindowInsets = screenInsets.only(if (wide) WindowInsetsSides.Vertical + WindowInsetsSides.End else WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                if (state.selecting) {
+                    SelectionBar(
+                        count = state.selection.size,
+                        onClear = viewModel::clearSelection,
+                        onAddToFolder = { folderDialog = FolderDialog.AddTo(state.selectedEntries(), fromSelection = true) },
+                    )
+                }
+            },
+            floatingActionButton = {
+                val openFolder = state.openFolder
+                when {
+                    state.selecting -> Unit
+                    state.tab == HomeTab.Folders && openFolder != null ->
+                        HomeFab(Icons.Rounded.Add, R.string.folder_add_files) { folderDialog = FolderDialog.Pick(openFolder) }
+                    state.tab == HomeTab.Folders ->
+                        HomeFab(Icons.Rounded.CreateNewFolder, R.string.folder_new) { folderDialog = FolderDialog.Create(emptyList()) }
+                    else -> HomeFab(Icons.Rounded.FileOpen, R.string.action_open_file) { picker.launch(SUPPORTED_MIME_TYPES) }
+                }
+            },
+            bottomBar = { if (!wide) HomeNavigationBar(state.tab, viewModel::selectTab) },
+        ) { padding ->
+            // Back on a secondary tab returns to "Belgeler" instead of closing the app.
+            BackHandler(enabled = state.tab != HomeTab.Documents) { viewModel.selectTab(HomeTab.Documents) }
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when (state.tab) {
+                    HomeTab.Documents -> DocumentsTab(
+                        state = state,
+                        viewModel = viewModel,
+                        onOpen = onOpenDocument,
+                        onGrantAccess = grantAccess,
+                        onRename = { renaming = it },
+                        onDelete = { deleting = it },
+                        onAddToFolder = { folderDialog = FolderDialog.AddTo(listOf(it.toEntry())) },
+                    )
+                    HomeTab.Recents -> EntriesTab(
+                        title = stringResource(R.string.tab_recents),
+                        entries = state.recents,
+                        favoriteUris = state.favoriteUris,
+                        emptyTitle = stringResource(R.string.empty_recents_title),
+                        emptyBody = stringResource(R.string.home_recents_empty),
+                        onOpen = onOpenDocument,
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        onAddToFolder = { folderDialog = FolderDialog.AddTo(listOf(it)) },
+                    )
+                    HomeTab.Favorites -> EntriesTab(
+                        title = stringResource(R.string.tab_favorites),
+                        entries = state.favorites,
+                        favoriteUris = state.favoriteUris,
+                        emptyTitle = stringResource(R.string.empty_favorites_title),
+                        emptyBody = stringResource(R.string.empty_favorites_body),
+                        onOpen = onOpenDocument,
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        onAddToFolder = { folderDialog = FolderDialog.AddTo(listOf(it)) },
+                    )
+                    HomeTab.Folders -> FoldersTab(
+                        state = state,
+                        onOpenFolder = { viewModel.openFolder(it.id) },
+                        onCloseFolder = viewModel::closeFolder,
+                        onOpenDocument = onOpenDocument,
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        onRemove = viewModel::removeFromFolder,
+                        onRenameFolder = { folderDialog = FolderDialog.Rename(it) },
+                        onDeleteFolder = { folderDialog = FolderDialog.Delete(it) },
+                    )
+                }
             }
         }
     }
@@ -303,33 +315,56 @@ private fun SelectionBar(count: Int, onClear: () -> Unit, onAddToFolder: () -> U
     }
 }
 
+private data class TabSpec(val tab: HomeTab, val icon: ImageVector, val label: Int)
+
+private val TABS = listOf(
+    TabSpec(HomeTab.Documents, Icons.Rounded.Description, R.string.tab_documents),
+    TabSpec(HomeTab.Recents, Icons.Rounded.History, R.string.tab_recents),
+    TabSpec(HomeTab.Favorites, Icons.Rounded.Star, R.string.tab_favorites),
+    TabSpec(HomeTab.Folders, Icons.Rounded.Folder, R.string.tab_folders),
+)
+private const val INDICATOR_ALPHA = 0.14f
+
 @Composable
 private fun HomeNavigationBar(current: HomeTab, onSelect: (HomeTab) -> Unit) {
     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-        TabItem(HomeTab.Documents, current, Icons.Rounded.Description, R.string.tab_documents, onSelect)
-        TabItem(HomeTab.Recents, current, Icons.Rounded.History, R.string.tab_recents, onSelect)
-        TabItem(HomeTab.Favorites, current, Icons.Rounded.Star, R.string.tab_favorites, onSelect)
-        TabItem(HomeTab.Folders, current, Icons.Rounded.Folder, R.string.tab_folders, onSelect)
+        TABS.forEach { (tab, icon, label) ->
+            NavigationBarItem(
+                selected = tab == current,
+                onClick = { onSelect(tab) },
+                icon = { Icon(icon, contentDescription = null) },
+                label = { Text(stringResource(label)) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = INDICATOR_ALPHA),
+                ),
+            )
+        }
     }
 }
 
+/** The same tabs at the side, where a landscape screen has room to spare. */
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.TabItem(
-    tab: HomeTab,
-    current: HomeTab,
-    icon: ImageVector,
-    label: Int,
-    onSelect: (HomeTab) -> Unit,
-) {
-    NavigationBarItem(
-        selected = tab == current,
-        onClick = { onSelect(tab) },
-        icon = { Icon(icon, contentDescription = null) },
-        label = { Text(stringResource(label)) },
-        colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = MaterialTheme.colorScheme.primary,
-            selectedTextColor = MaterialTheme.colorScheme.primary,
-            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-        ),
-    )
+private fun HomeNavigationRail(current: HomeTab, onSelect: (HomeTab) -> Unit) {
+    NavigationRail(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        windowInsets = screenInsets.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start),
+    ) {
+        Spacer(Modifier.weight(1f))
+        TABS.forEach { (tab, icon, label) ->
+            NavigationRailItem(
+                selected = tab == current,
+                onClick = { onSelect(tab) },
+                icon = { Icon(icon, contentDescription = null) },
+                label = { Text(stringResource(label)) },
+                colors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = INDICATOR_ALPHA),
+                ),
+            )
+        }
+        Spacer(Modifier.weight(1f))
+    }
 }

@@ -24,6 +24,12 @@ class DocumentFormatTest {
     }
 
     @Test
+    fun `mime type wins when the dot is part of the name`() {
+        assertEquals("pdf", resolveExtension("Rapor v1.2", "application/pdf"))
+        assertEquals("zip", resolveExtension("arsiv.zip", "application/zip"))
+    }
+
+    @Test
     fun `unknown name and mime yields empty extension`() {
         assertEquals("", resolveExtension("dosya", mimeType = "application/octet-stream"))
     }

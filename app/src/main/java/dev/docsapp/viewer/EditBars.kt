@@ -2,7 +2,9 @@ package dev.docsapp.viewer
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FileCopy
@@ -33,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.docsapp.R
+import dev.docsapp.ui.screenInsets
 
 /** Top bar while editing: done, name with save status, and the save actions. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,6 +56,8 @@ fun EditTopBar(
     }
     Column {
         TopAppBar(
+            expandedHeight = viewerBarHeight(),
+            windowInsets = screenInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
             navigationIcon = {
                 IconButton(onClick = onDone) {
                     Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.edit_done))

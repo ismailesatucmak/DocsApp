@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isSymbolFont, mapSymbolText } from './symbolFonts'
+import { isSymbolFont, mapInlineSymbols, mapSymbolText } from './symbolFonts'
 
 describe('mapSymbolText', () => {
   it('maps the Wingdings bullets seen in decks to Unicode', () => {
@@ -24,6 +24,16 @@ describe('mapSymbolText', () => {
 
   it('maps Symbol bullets', () => {
     expect(mapSymbolText('Symbol', '·')).toBe('•')
+  })
+})
+
+describe('mapInlineSymbols', () => {
+  it('turns autocorrected arrows inside normal text into Unicode arrows', () => {
+    expect(mapInlineSymbols('Akıllı ev \uf0e0 veri')).toBe('Akıllı ev → veri')
+  })
+
+  it('leaves ordinary text alone', () => {
+    expect(mapInlineSymbols('Ø lü')).toBe('Ø lü')
   })
 })
 

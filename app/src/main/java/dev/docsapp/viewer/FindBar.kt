@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -33,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.docsapp.R
+import dev.docsapp.ui.screenInsets
 
 private const val FIND_DEBOUNCE_MS = 250L
 
@@ -49,7 +52,7 @@ fun FindBar(controller: ViewerController, onClose: () -> Unit) {
         controller.find(query)
     }
 
-    Column(Modifier.statusBarsPadding()) {
+    Column(Modifier.windowInsetsPadding(screenInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
