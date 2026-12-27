@@ -69,7 +69,7 @@ private val MIME_TO_EXTENSION: Map<String, String> = mapOf(
 )
 
 /** For the file picker. Many phones report less common types as text or as unknown data. */
-val SUPPORTED_MIME_TYPES: Array<String> = (MIME_TO_EXTENSION.keys + listOf("text/*", "image/*", "application/octet-stream")).toTypedArray()
+val SUPPORTED_MIME_TYPES: Array<String> = (MIME_TO_EXTENSION.keys + MIME_TO_EXTENSION.keys.map { it.replace("macroenabled", "macroEnabled") } + listOf("text/*", "image/*", "application/octet-stream")).distinct().toTypedArray()
 
 private const val MAX_EXTENSION_LENGTH = 8
 
