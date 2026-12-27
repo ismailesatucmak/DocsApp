@@ -303,6 +303,14 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
 - Uzun basınca açılan seçim çubuğunda "Sil": dosyalar çöp kutusuna gitmeden diskten silinir, onayda ve sonuçta açılan yer yazar.
   Eski Android sürümleri yalnız MediaStore kaydını silebildiği için dosyanın gerçekten gittiği ayrıca denetlenir.
 
+### v0.15.0 (2026-12-27) — GitHub üzerinden güncelleme
+- `update/`: `releases/latest` günde en fazla bir kez okunur (ayarlardan kapanır), yeni sürüm ana ekranda kartla duyurulur. İndirme
+  yalnız kullanıcı isteyince başlar; boyut, SHA-256, paket adı, sürüm ve imza denetlenir, kurulumu Android'in ekranı yapar.
+- INTERNET izni geldi → görüntüleyici ağdan ayrıldı: APK'da olmayan her web isteğine `DocumentWebView` 403 döner; WebView
+  istatistikleri ve adres denetimi (Safe Browsing) kapalı.
+- Kalıcı imza anahtarı: `~/.docsapp-signing/` (depo dışında, yedeklenmeli; kaybolursa güncelleme yapılamaz). Yoksa debug anahtarı.
+- Yayın: `versionCode` + `versionName` artır → `gradlew exportApk` → `v<sürüm>` etiketli release'e APK'yı ekle. APK'sız release yok sayılır.
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).

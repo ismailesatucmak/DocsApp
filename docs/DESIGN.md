@@ -46,7 +46,8 @@ Renk tek başına gösterge değildir: rozet her zaman uzantıyı da yazar (`DOC
 
 ## Ekranlar
 **Ana ekran (Belgeler)**
-- Büyük başlık "Belgeler" + sağda tema/ayar ikonu.
+- Büyük başlık "Belgeler" + sağda "PDF araçları" ve ayarlar ikonu (alt sayfa: sürüm, güncelleme, otomatik denetim).
+- Yeni sürüm varsa başlığın altında güncelleme kartı.
 - Hap şeklinde arama çubuğu.
 - Yatay filtre chip'leri: Tümü · Word · Excel · PowerPoint · PDF · Kitap · Metin (sayılarla).
 - "Son açılanlar" yatay kartlar (rozet + ad + zaman).

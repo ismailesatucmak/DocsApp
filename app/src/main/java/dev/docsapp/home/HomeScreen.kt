@@ -77,15 +77,23 @@ import dev.docsapp.home.components.DeleteFolderDialog
 import dev.docsapp.home.components.FolderNameDialog
 import dev.docsapp.home.components.PickDocumentsSheet
 import dev.docsapp.home.components.RenameDialog
+import dev.docsapp.home.components.UpdateSheet
 import dev.docsapp.library.DocumentItem
 import dev.docsapp.library.Folder
 import dev.docsapp.library.RecentEntry
 import dev.docsapp.library.StorageAccess
 import dev.docsapp.ui.isWideWindow
 import dev.docsapp.ui.screenInsets
+import dev.docsapp.update.UpdateViewModel
 
 @Composable
-fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewModel()) {
+fun HomeScreen(
+    onOpenDocument: (Uri) -> Unit,
+    viewModel: HomeViewModel = viewModel(),
+    updates: UpdateViewModel = viewModel(),
+) {
+    val update by updates.state.collectAsStateWithLifecycle()
+    var showingSettings by remember { mutableStateOf(false) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -110,6 +118,7 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
 
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
+        updates.checkIfDue()
         onPauseOrDispose { }
     }
     LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
@@ -193,6 +202,8 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
                         onOpen = onOpenDocument,
                         onGrantAccess = grantAccess,
                         onPdfTools = { choosingTool = true },
+                        updateVersion = update.available?.version,
+                        onSettings = { showingSettings = true },
                         onRename = { renaming = it },
                         onDelete = { deleting = listOf(it) },
                         onAddToFolder = { folderDialog = FolderDialog.AddTo(listOf(it.toEntry())) },
@@ -257,6 +268,17 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
                 }
             },
             onDismiss = { choosingTool = false },
+        )
+    }
+    if (showingSettings) {
+        UpdateSheet(
+            state = update,
+            onCheck = updates::checkNow,
+            onDownload = updates::download,
+            onCancel = updates::cancelDownload,
+            onInstall = updates::install,
+            onAutoCheck = updates::setAutoCheck,
+            onDismiss = { showingSettings = false },
         )
     }
     newPdf?.let { (tool, sources) ->

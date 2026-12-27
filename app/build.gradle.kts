@@ -1,9 +1,17 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+// The permanent release key lives outside the repository. Android installs an update only when it carries the same key,
+// so losing this folder ends updates for everyone. Without it (someone else's clone) the debug key is used.
+val signingDir = file(System.getenv("DOCSAPP_SIGNING_DIR") ?: "${System.getProperty("user.home")}/.docsapp-signing")
+val signingProperties = signingDir.resolve("signing.properties").takeIf { it.isFile }
+    ?.let { source -> Properties().apply { source.inputStream().use(::load) } }
 
 android {
     namespace = "dev.docsapp"
@@ -13,8 +21,19 @@ android {
         applicationId = "dev.docsapp"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.14.0"
+        versionCode = 18
+        versionName = "0.15.0"
+    }
+
+    signingConfigs {
+        signingProperties?.let { properties ->
+            create("release") {
+                storeFile = signingDir.resolve(properties.getProperty("storeFile"))
+                storePassword = properties.getProperty("password")
+                keyAlias = properties.getProperty("keyAlias")
+                keyPassword = properties.getProperty("password")
+            }
+        }
     }
 
     buildTypes {
@@ -22,7 +41,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -75,7 +94,9 @@ val exportApk by tasks.registering {
     dependsOn("assembleRelease")
     val source = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
     val target = rootProject.layout.projectDirectory.file("DocsApp-v${android.defaultConfig.versionName}.apk")
+    val permanentKey = signingProperties != null
     doLast {
+        if (!permanentKey) logger.warn("Signed with the debug key: this APK can't update an app from GitHub Releases.")
         source.get().asFile.copyTo(target.asFile, overwrite = true)
         logger.lifecycle("APK exported: ${target.asFile.name}")
     }

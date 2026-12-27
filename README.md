@@ -4,14 +4,14 @@
 
 # DocsApp
 
-**Android için reklamsız, tamamen çevrimdışı belge okuyucu ve düzenleyici.**
+**Android için reklamsız, belgeleri çevrimdışı açan okuyucu ve düzenleyici.**
 
 Word, Excel, PowerPoint, PDF, EPUB ve daha fazlası tek uygulamada. Dosyaların telefondan çıkmaz.
 
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-0F766E)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7C3AED)
 ![TypeScript](https://img.shields.io/badge/TypeScript-React-2563EB)
-![İnternet izni yok](https://img.shields.io/badge/internet%20izni-yok-16A34A)
+![Belgeler telefonda kalır](https://img.shields.io/badge/belgeler-telefonda%20kal%C4%B1r-16A34A)
 
 <img src="docs/images/ana.png" width="19%" alt="Ana ekran: son açılanlar ve belge listesi">
 <img src="docs/images/word.png" width="19%" alt="Açık bir Word belgesi">
@@ -23,7 +23,7 @@ Word, Excel, PowerPoint, PDF, EPUB ve daha fazlası tek uygulamada. Dosyaların 
 
 ## İndir
 
-APK dosyası [Releases](https://github.com/ismailesatucmak/DocsApp/releases) sayfasında. Telefonda açıp kur; Android sorarsa bu kaynaktan yüklemeye izin ver.
+APK dosyası [Releases](https://github.com/ismailesatucmak/DocsApp/releases) sayfasında. Telefonda açıp kur; Android sorarsa bu kaynaktan yüklemeye izin ver. Sonraki sürümleri uygulama haber verir; onayladığında indirip kurulum ekranını açar.
 
 ## Neler yapıyor?
 
@@ -70,7 +70,8 @@ APK dosyası [Releases](https://github.com/ismailesatucmak/DocsApp/releases) say
 
 ## Gizlilik
 
-Uygulamanın internet izni yok; bu yüzden hiçbir dosyayı ya da bilgiyi dışarı gönderemez. Hesap, reklam ve izleme de yok.
+Belgelerin telefondan çıkmaz. Hesap, reklam ve izleme yok.
+İnternet izni yalnızca güncelleme içindir: uygulama günde en fazla bir kez GitHub'da yeni sürüm olup olmadığına bakar. Bunu ayarlardan kapatabilirsin. Belgeleri gösteren bölümün internete erişimi kapalıdır.
 "Tüm dosyalara erişim" izni yalnızca belgeleri tek listede gösterebilmek için istenir; vermezsen dosyaları tek tek açabilirsin.
 
 ## Derleme
@@ -91,7 +92,7 @@ APK, proje köküne `DocsApp-v<sürüm>.apk` adıyla kopyalanır. Testler:
 npm --prefix web test
 ```
 
-> Sürüm APK'sı, derleyen bilgisayarın hata ayıklama anahtarıyla imzalanır. Kişisel kurulum için yeterlidir, mağaza yayını için kendi anahtarını kullan.
+> İmza anahtarı depoda yoktur. Kendi derlediğin APK, bilgisayarındaki hata ayıklama anahtarıyla imzalanır ve Releases'teki sürümün üzerine kurulamaz.
 
 ## Nasıl çalışıyor?
 

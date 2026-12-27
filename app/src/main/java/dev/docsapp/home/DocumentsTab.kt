@@ -16,9 +16,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +44,7 @@ import dev.docsapp.home.components.PermissionCard
 import dev.docsapp.home.components.RecentCard
 import dev.docsapp.home.components.RowActions
 import dev.docsapp.home.components.SearchField
+import dev.docsapp.home.components.UpdateCard
 import dev.docsapp.library.DocumentItem
 import dev.docsapp.library.SortOrder
 import dev.docsapp.library.formatDate
@@ -62,6 +65,9 @@ fun DocumentsTab(
     onOpen: (Uri) -> Unit,
     onGrantAccess: () -> Unit,
     onPdfTools: () -> Unit,
+    /** The newer version waiting to be installed, or null. */
+    updateVersion: String?,
+    onSettings: () -> Unit,
     onRename: (DocumentItem) -> Unit,
     onDelete: (DocumentItem) -> Unit,
     onAddToFolder: (DocumentItem) -> Unit,
@@ -80,7 +86,15 @@ fun DocumentsTab(
     LazyColumn(contentPadding = PaddingValues(bottom = LIST_BOTTOM_PADDING)) {
         item(key = "header") {
             ScreenTitle(stringResource(R.string.home_title), eyebrow = stringResource(R.string.app_name)) {
-                TextButton(onClick = onPdfTools, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.pdf_tools)) }
+                TextButton(onClick = onPdfTools) { Text(stringResource(R.string.pdf_tools)) }
+                IconButton(onClick = onSettings, modifier = Modifier.padding(end = 8.dp)) {
+                    Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings_title))
+                }
+            }
+        }
+        if (updateVersion != null) {
+            item(key = "update") {
+                UpdateCard(updateVersion, onOpen = onSettings, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp))
             }
         }
 

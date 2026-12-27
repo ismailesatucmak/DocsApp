@@ -149,4 +149,24 @@
     <string name="extract_hint">1-3, 5</string>
     <string name="extract_info">Seçtiğin sayfalar yeni bir PDF olarak kaydedilir; bu dosya değişmez.</string>
     <string name="extract_error">1 ile %1$d arasında sayfalar yaz, örneğin 1-3, 5</string>
+
+    <string name="settings_title">Ayarlar</string>
+    <string name="update_ready_title">Sürüm %1$s hazır</string>
+    <string name="update_ready_hint">Yenilikleri görmek ve güncellemek için dokun</string>
+    <string name="update_installed">Yüklü sürüm: %1$s</string>
+    <string name="update_check">Güncellemeleri denetle</string>
+    <string name="update_checking">Denetleniyor…</string>
+    <string name="update_none">En yeni sürümü kullanıyorsun</string>
+    <string name="update_start">Güncelle (%1$s)</string>
+    <string name="update_downloading">İndiriliyor… %%%1$d</string>
+    <string name="update_downloaded">Yeni sürüm indirildi. Kurulumu Android\'in açtığı ekranda onayla.</string>
+    <string name="update_install">Kur</string>
+    <string name="update_auto">Yeni sürümleri haber ver</string>
+    <string name="update_auto_hint">Günde en fazla bir kez GitHub\'a bakılır. Sen istemeden hiçbir şey indirilmez.</string>
+    <string name="update_check_failed">GitHub\'a ulaşılamadı. İnternet bağlantını denetleyip yeniden dene.</string>
+    <string name="update_download_failed">İndirme tamamlanamadı. Bağlantını ve boş alanı denetleyip yeniden dene.</string>
+    <string name="update_damaged">İndirilen dosya bozuk çıktı ve kurulmadı. Yeniden dene.</string>
+    <string name="update_not_newer">İndirilen dosya bu uygulamanın yeni bir sürümü değil. Kurulmadı.</string>
+    <string name="update_other_signer">İndirilen dosya başka bir anahtarla imzalanmış. Güvenliğin için kurulmadı.</string>
+    <string name="update_install_failed">Kurulum ekranı açılamadı. Yeniden indirmeyi dene.</string>
 </resources>

@@ -23,6 +23,8 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import dev.docsapp.document.OpenedDocument
 import dev.docsapp.ui.openExternalLink
+import java.io.ByteArrayInputStream
+import java.net.HttpURLConnection.HTTP_FORBIDDEN
 
 private const val ASSET_HOST = "appassets.androidplatform.net"
 private const val ASSET_ORIGIN = "https://$ASSET_HOST"
@@ -45,6 +47,10 @@ internal fun viewerUrl(document: OpenedDocument, start: ViewerStart, debug: Bool
         .apply { if (binaryBridge) appendQueryParameter("binary", "1") }
         .build()
         .toString()
+
+/** The app may use the network for updates, a document never may: whatever isn't in the app gets this answer. */
+private fun blockedResponse() =
+    WebResourceResponse("text/plain", "utf-8", HTTP_FORBIDDEN, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
 /** Hosts the bundled offline viewer. Only the app's own asset origin is reachable; no network access. */
 @SuppressLint("SetJavaScriptEnabled")
@@ -99,8 +105,8 @@ fun DocumentWebView(
                     }
                 }
                 webViewClient = object : WebViewClientCompat() {
-                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                        assetLoader.shouldInterceptRequest(request.url)
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
+                        assetLoader.shouldInterceptRequest(request.url) ?: blockedResponse()
 
                     // Without this Android kills the whole app when a huge document exhausts the renderer's memory.
                     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
