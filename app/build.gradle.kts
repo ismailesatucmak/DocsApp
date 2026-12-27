@@ -90,14 +90,18 @@ tasks.named("preBuild") { dependsOn(buildViewer) }
 // A plain copy in doLast: declaring the repo root as a task output would overlap every other task's outputs.
 val exportApk by tasks.registering {
     group = "distribution"
-    description = "Builds the release APK and copies it to the repository root."
+    description = "Builds the release APK and copies it to the repository root, replacing older exports."
     dependsOn("assembleRelease")
     val source = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
     val target = rootProject.layout.projectDirectory.file("DocsApp-v${android.defaultConfig.versionName}.apk")
+    val exportName = Regex("""DocsApp-v\d+(\.\d+)*\.apk""")
     val permanentKey = signingProperties != null
     doLast {
         if (!permanentKey) logger.warn("Signed with the debug key: this APK can't update an app from GitHub Releases.")
         source.get().asFile.copyTo(target.asFile, overwrite = true)
+        // Only the newest export stays; older ones can be rebuilt from git.
+        target.asFile.parentFile.listFiles { file -> exportName.matches(file.name) && file.name != target.asFile.name }.orEmpty()
+            .forEach { old -> if (old.delete()) logger.lifecycle("Old APK removed: ${old.name}") else logger.warn("Could not remove ${old.name}") }
         logger.lifecycle("APK exported: ${target.asFile.name}")
     }
 }
