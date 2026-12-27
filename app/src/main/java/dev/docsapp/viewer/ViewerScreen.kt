@@ -31,7 +31,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Toc
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.DarkMode
+import dev.docsapp.home.components.PdfWorkingDialog
 import androidx.compose.material.icons.rounded.Pin
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material3.SnackbarDuration
@@ -82,10 +84,13 @@ import dev.docsapp.ui.openWithOtherApp
 import dev.docsapp.ui.shareDocument
 
 /** Legacy .ppt slides are painted images without any text to search. */
-private const val IMAGE_ONLY_EXTENSION = "ppt"
+private val IMAGE_ONLY_EXTENSIONS = setOf("ppt", "pps", "pot")
 
 /** Families shown as paper-white pages; tables and text already follow the dark theme. */
 private val PAGE_FAMILIES = setOf(FileFamily.Pdf, FileFamily.Word)
+private val WEB_PAGE_EXTENSIONS = setOf("html", "htm", "xhtml")
+
+private val OpenedDocument.isPaperWhite: Boolean get() = family in PAGE_FAMILIES || extension in WEB_PAGE_EXTENSIONS
 
 @Composable
 fun ViewerScreen(
@@ -102,6 +107,8 @@ fun ViewerScreen(
     var finding by remember { mutableStateOf(false) }
     var crashed by remember { mutableStateOf(false) }
     var askingPage by remember { mutableStateOf(false) }
+    var extracting by remember { mutableStateOf(false) }
+    val makingPdf by viewModel.makingPdf.collectAsStateWithLifecycle()
     var showingOutline by remember { mutableStateOf(false) }
     val night by viewModel.nightPages.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -176,7 +183,7 @@ fun ViewerScreen(
                 )
                 else -> {
                     val canFind = document != null && document.family != FileFamily.Other && !controller.locked &&
-                        document.extension != IMAGE_ONLY_EXTENSION
+                        document.family != FileFamily.Image && document.extension !in IMAGE_ONLY_EXTENSIONS
                     ViewerTopBar(
                         document = document,
                         onBack = onBack,
@@ -185,8 +192,9 @@ fun ViewerScreen(
                         menu = ViewerMenu(
                             onOutline = if (controller.features.outline.isEmpty()) null else ({ showingOutline = true }),
                             onGoToPage = if (controller.features.pages < 2) null else ({ askingPage = true }),
+                            onExtract = if (document?.family == FileFamily.Pdf && controller.features.pages > 1) ({ extracting = true }) else null,
                             night = night,
-                            onNight = if (document?.family in PAGE_FAMILIES) viewModel::toggleNightPages else null,
+                            onNight = if (document?.isPaperWhite == true) viewModel::toggleNightPages else null,
                             onPrint = when {
                                 document == null || controller.locked -> null
                                 printsFromFile(document) -> ({ context.printPdfFile(document) })
@@ -253,6 +261,14 @@ fun ViewerScreen(
             onDismiss = { askingPage = false },
         )
     }
+    if (extracting) {
+        ExtractPagesDialog(
+            pages = controller.features.pages,
+            onExtract = { label, pages -> extracting = false; viewModel.extractPages(label, pages) },
+            onDismiss = { extracting = false },
+        )
+    }
+    if (makingPdf) PdfWorkingDialog()
     if (showingOutline) {
         OutlineSheet(
             entries = controller.features.outline,
@@ -303,6 +319,7 @@ private fun ZoomControls(onZoomOut: () -> Unit, onZoomIn: () -> Unit, modifier: 
 private class ViewerMenu(
     val onOutline: (() -> Unit)?,
     val onGoToPage: (() -> Unit)?,
+    val onExtract: (() -> Unit)?,
     val night: Boolean,
     val onNight: (() -> Unit)?,
     val onPrint: (() -> Unit)?,
@@ -379,6 +396,7 @@ private fun ViewerTopBar(
                             val closing = { action: () -> Unit -> { menuOpen = false; action() } }
                             menu.onOutline?.let { MenuEntry(R.string.menu_outline, Icons.AutoMirrored.Rounded.Toc, onClick = closing(it)) }
                             menu.onGoToPage?.let { MenuEntry(R.string.menu_go_to_page, Icons.Rounded.Pin, onClick = closing(it)) }
+                            menu.onExtract?.let { MenuEntry(R.string.menu_extract_pages, Icons.Rounded.ContentCut, onClick = closing(it)) }
                             menu.onNight?.let { MenuEntry(R.string.menu_night, Icons.Rounded.DarkMode, checked = menu.night, onClick = closing(it)) }
                             menu.onPrint?.let { MenuEntry(R.string.menu_print, Icons.Rounded.Print, onClick = closing(it)) }
                             MenuEntry(

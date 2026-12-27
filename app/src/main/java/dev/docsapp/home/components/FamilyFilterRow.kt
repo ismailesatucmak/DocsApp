@@ -27,6 +27,8 @@ fun FileFamily.labelRes(): Int = when (this) {
     FileFamily.Sheet -> R.string.family_sheet
     FileFamily.Slides -> R.string.family_slides
     FileFamily.Pdf -> R.string.family_pdf
+    FileFamily.Book -> R.string.family_book
+    FileFamily.Image -> R.string.family_image
     FileFamily.Text -> R.string.family_text
     FileFamily.Other -> R.string.family_other
 }

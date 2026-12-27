@@ -41,6 +41,9 @@ class DocumentFormatTest {
         assertEquals(FileFamily.Slides, FileFamily.fromExtension("pptx"))
         assertEquals(FileFamily.Pdf, FileFamily.fromExtension("pdf"))
         assertEquals(FileFamily.Text, FileFamily.fromExtension("md"))
+        assertEquals(FileFamily.Book, FileFamily.fromExtension("epub"))
+        assertEquals(FileFamily.Image, FileFamily.fromExtension("heic"))
+        assertEquals(FileFamily.Slides, FileFamily.fromExtension("ppsx"))
         assertEquals(FileFamily.Other, FileFamily.fromExtension("zip"))
     }
 }

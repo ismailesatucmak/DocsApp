@@ -5,9 +5,10 @@ import android.content.ContentUris
 import android.provider.MediaStore
 import android.util.Log
 
-/** Extensions listed on the home screen; legacy .doc/.ppt are listed too so they can be opened elsewhere. */
+/** Extensions listed on the home screen. Pictures and source code open too, but would bury the documents. */
 private val LISTED_EXTENSIONS = listOf(
     "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "pdf", "txt", "md", "json",
+    "docm", "dotx", "xlsm", "xlsb", "xltx", "tsv", "pptm", "pps", "ppsx", "potx", "epub", "html", "htm",
 )
 
 /**

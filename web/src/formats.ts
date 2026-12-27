@@ -1,4 +1,4 @@
-export type FormatFamily = 'word' | 'sheet' | 'slides' | 'pdf' | 'text' | 'other'
+export type FormatFamily = 'word' | 'sheet' | 'slides' | 'pdf' | 'book' | 'image' | 'text' | 'other'
 export type RendererId =
   | 'docx'
   | 'doc'
@@ -10,6 +10,10 @@ export type RendererId =
   | 'odp'
   | 'pdf'
   | 'text'
+  | 'markdown'
+  | 'html'
+  | 'epub'
+  | 'image'
   | 'unsupported'
 export type Theme = 'light' | 'dark'
 
@@ -27,7 +31,23 @@ export interface ViewerParams {
   night: boolean
 }
 
+const every = (extensions: string, family: FormatFamily, renderer: RendererId): Record<string, FormatInfo> =>
+  Object.fromEntries(extensions.split(' ').map((extension) => [extension, { family, renderer }]))
+
+/** Keep in step with DocumentFormat.kt. */
 const FORMATS: Readonly<Record<string, FormatInfo>> = {
+  // Templates, slide shows and files with macros: the same packages under another name.
+  ...every('docm dotx dotm', 'word', 'docx'),
+  ...every('dot', 'word', 'doc'),
+  ...every('xlsm xltx xltm xlsb xlt tsv', 'sheet', 'sheet'),
+  ...every('pptm ppsx ppsm potx potm', 'slides', 'pptx'),
+  ...every('pps pot', 'slides', 'ppt'),
+  ...every('md markdown', 'text', 'markdown'),
+  ...every('html htm xhtml', 'text', 'html'),
+  ...every('epub', 'book', 'epub'),
+  ...every('jpg jpeg jfif png webp gif bmp svg ico avif heic heif', 'image', 'image'),
+  ...every('ini cfg conf properties yaml yml toml env srt vtt tex sql diff patch', 'text', 'text'),
+  ...every('css js mjs ts tsx jsx java kt py c h cpp hpp cs go rs php rb sh bat ps1 gradle ino', 'text', 'text'),
   docx: { family: 'word', renderer: 'docx' },
   doc: { family: 'word', renderer: 'doc' },
   odt: { family: 'word', renderer: 'odt' },
@@ -41,7 +61,6 @@ const FORMATS: Readonly<Record<string, FormatInfo>> = {
   odp: { family: 'slides', renderer: 'odp' },
   pdf: { family: 'pdf', renderer: 'pdf' },
   txt: { family: 'text', renderer: 'text' },
-  md: { family: 'text', renderer: 'text' },
   json: { family: 'text', renderer: 'text' },
   xml: { family: 'text', renderer: 'text' },
   log: { family: 'text', renderer: 'text' },

@@ -1,6 +1,6 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { resolveFormat, type RendererId, type ViewerParams } from './formats'
-import { DocumentLoadError, loadDocumentBytes } from './documentSource'
+import { DocumentLoadError, isLockedPackage, loadConvertedPicture, loadDocumentBytes } from './documentSource'
 import { createFallbackPictureFilter } from './rtf/dropFallbackPictures'
 import { StatusView } from './components/StatusView'
 import { mark } from './timing'
@@ -12,11 +12,19 @@ const READY_TIMEOUT_MS = 20_000
 /** Large files get longer before the loading screen is given up on. */
 const READY_TIMEOUT_PER_MB_MS = 1500
 const NO_BYTES = new Uint8Array(0)
+const HEIF_EXTENSIONS = new Set(['heic', 'heif'])
+/** docx, xlsm, ppsx… */
+const PACKAGE_EXTENSION = /^(doc|dot|xls|xlt|ppt|pps|pot)[xmb]$/
 
 /** What a renderer receives: PDF reads its own pieces from disk, so a file of any size opens. */
-async function loadFor(renderer: RendererId, onProgress: (fraction: number) => void): Promise<Uint8Array> {
+async function loadFor(renderer: RendererId, ext: string, onProgress: (fraction: number) => void): Promise<Uint8Array> {
   if (renderer === 'pdf') return NO_BYTES
-  return loadDocumentBytes({ onProgress, filter: renderer === 'rtf' ? createFallbackPictureFilter().push : undefined })
+  if (HEIF_EXTENSIONS.has(ext)) return loadConvertedPicture()
+  const bytes = await loadDocumentBytes({ onProgress, filter: renderer === 'rtf' ? createFallbackPictureFilter().push : undefined })
+  if (PACKAGE_EXTENSION.test(ext) && isLockedPackage(bytes)) {
+    throw new DocumentLoadError('Dosya parola korumalı. Parolalı Office dosyaları şimdilik açılamıyor; bilgisayarda parolayı kaldırıp yeniden kaydedebilirsin.')
+  }
+  return bytes
 }
 
 // Each renderer is its own chunk so opening one format never downloads another engine.
@@ -31,6 +39,10 @@ const RENDERERS: Partial<Record<LoadedRenderer, React.LazyExoticComponent<Compon
   pdf: lazy(() => import('./renderers/PdfRenderer')),
   pptx: lazy(() => import('./renderers/PptxRenderer')),
   text: lazy(() => import('./renderers/TextRenderer')),
+  markdown: lazy(() => import('./renderers/MarkdownRenderer')),
+  html: lazy(() => import('./renderers/HtmlRenderer')),
+  epub: lazy(() => import('./renderers/EpubRenderer')),
+  image: lazy(() => import('./renderers/ImageRenderer')),
 }
 
 type LoadState =
@@ -90,7 +102,7 @@ export function App({ params }: { params: ViewerParams }) {
       const percent = Math.floor(fraction * 100)
       if (!cancelled) setState((now) => (now.status === 'loading' && now.percent !== percent ? { status: 'loading', percent } : now))
     }
-    loadFor(format.renderer, onProgress)
+    loadFor(format.renderer, params.ext, onProgress)
       .then((bytes) => {
         mark(`fetch done ${bytes.byteLength}B`)
         if (!cancelled) setState({ status: 'ready', bytes })
@@ -103,7 +115,7 @@ export function App({ params }: { params: ViewerParams }) {
     return () => {
       cancelled = true
     }
-  }, [Renderer, format.renderer])
+  }, [Renderer, format.renderer, params.ext])
 
   if (!Renderer) {
     return (

@@ -8,7 +8,8 @@ import { printableBlocks, useTextReader } from './text/useTextReader'
 import type { RendererProps } from './types'
 import './text.css'
 
-const MONOSPACE_EXTENSIONS = new Set(['json', 'xml', 'log'])
+/** Prose; every other text file is code or data and keeps its columns. */
+const PROSE_EXTENSIONS = new Set(['txt', 'md', 'markdown', 'srt', 'vtt'])
 /** Longer lines are wrapped even in code files; a line of millions of characters can't be scrolled sideways. */
 const MAX_UNWRAPPED_LINE = 5000
 /** Rough guesses for blocks that aren't laid out yet; the browser replaces them with real sizes. */
@@ -43,7 +44,7 @@ export default function TextRenderer({ bytes, ext, onReady }: RendererProps) {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLPreElement>(null)
-  const mono = MONOSPACE_EXTENSIONS.has(ext)
+  const mono = !PROSE_EXTENSIONS.has(ext)
   const wrapped = !mono || longest > MAX_UNWRAPPED_LINE
   const starts = useMemo(() => splitParts(blocks.map((block) => rowsOf(block, wrapped) * LINE_PX)), [blocks, wrapped])
   const [part, setPart] = useState(0)

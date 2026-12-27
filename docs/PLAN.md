@@ -288,6 +288,17 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
   emülatörü dondurdu) → tablo en çok 7.500 hücre (not basılır), metin 300 bin karakter, Word 200 sayfa, sunum 150 slayt.
 - Bağlantılar: yalnız dokununca ve yalnız http/https/mailto/tel dış uygulamada açılır.
 
+### v0.13.0 (2026-12-27) — Yeni biçimler ve PDF araçları
+- EPUB (`epub/`): bölümler tek sayfada, kitabın CSS'inden yalnız biçim özellikleri alınır (renk/yazı tipi okuyucunun), resimler
+  ekrana yaklaşınca açılır. DRM'li kitapta açık ileti. Markdown `marked` ile; HTML kendi stiliyle ama betiksiz (`scopeCss.ts`).
+- Resimler (HEIC'i Android JPEG'e çevirir), şablon/makro/slayt gösterisi uzantıları (yalnız görüntüleme), TSV, kod dosyaları.
+- Adı ve türü belirsiz dosyada biçim içerikten bulunur (`ContentSniffer.kt`). Resim ve kod dosyaları ana listede gösterilmez.
+- RTF tabloları: rtf.js tablo komutlarını bilmiyor → `markTables.ts` hücre sonlarını işaretler, `buildTables.ts` tabloyu kurar.
+  İç içe tablo tek hücrede sekmeli metin olarak kalır.
+- PDF birleştir / sayfa ayır / resimlerden PDF: PdfBox-Android (yerel, geçici dosyayla; bellek değil boş alan sınırlar, kaynağın
+  yaklaşık 3 katı). Android'in kendi API'si yalnız görüntü olarak kopyalayabiliyor. 70 MB birleştirme emülatörde 14 sn.
+- EPUB/RTF/DOC/ODT yazdırma da 300 bin karakterle sınırlı (`limitForPrint.ts`).
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).

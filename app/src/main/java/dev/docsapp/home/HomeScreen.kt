@@ -5,7 +5,15 @@ import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.docsapp.home.components.NewPdfDialog
+import dev.docsapp.home.components.PdfTool
+import dev.docsapp.home.components.PdfToolsSheet
+import dev.docsapp.home.components.PdfWorkingDialog
+import dev.docsapp.pdf.PdfSource
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -115,6 +123,22 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
             .onFailure { Log.w("HomeScreen", "Persistable permission not granted for $uri", it) }
         onOpenDocument(uri)
     }
+    var choosingTool by remember { mutableStateOf(false) }
+    var newPdf by remember { mutableStateOf<Pair<PdfTool, List<PdfSource>>?>(null) }
+    val scope = rememberCoroutineScope()
+    val startPdf = { tool: PdfTool, uris: List<Uri> ->
+        scope.launch {
+            when {
+                uris.isEmpty() -> Unit
+                tool == PdfTool.Merge && uris.size < 2 -> snackbar.showSnackbar(context.getString(R.string.pdf_merge_needs_two))
+                else -> newPdf = tool to viewModel.describeSources(uris)
+            }
+        }
+        Unit
+    }
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { startPdf(PdfTool.Merge, it) }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { startPdf(PdfTool.FromImages, it) }
+    LaunchedEffect(Unit) { viewModel.openRequests.collect { onOpenDocument(it) } }
     val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         viewModel.refresh()
     }
@@ -138,6 +162,8 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
                         count = state.selection.size,
                         onClear = viewModel::clearSelection,
                         onAddToFolder = { folderDialog = FolderDialog.AddTo(state.selectedEntries(), fromSelection = true) },
+                        // In the order they were picked.
+                        onMerge = if (state.canMergeSelection()) ({ startPdf(PdfTool.Merge, state.selection.map(Uri::parse)) }) else null,
                     )
                 }
             },
@@ -163,6 +189,7 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
                         viewModel = viewModel,
                         onOpen = onOpenDocument,
                         onGrantAccess = grantAccess,
+                        onPdfTools = { choosingTool = true },
                         onRename = { renaming = it },
                         onDelete = { deleting = it },
                         onAddToFolder = { folderDialog = FolderDialog.AddTo(listOf(it.toEntry())) },
@@ -216,6 +243,28 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
             onDismiss = closeDialogs,
         )
     }
+    if (choosingTool) {
+        PdfToolsSheet(
+            onPick = { tool ->
+                choosingTool = false
+                if (tool == PdfTool.Merge) {
+                    pdfPicker.launch(arrayOf("application/pdf"))
+                } else {
+                    imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
+            },
+            onDismiss = { choosingTool = false },
+        )
+    }
+    newPdf?.let { (tool, sources) ->
+        NewPdfDialog(
+            tool = tool,
+            sources = sources,
+            onConfirm = { name, ordered -> newPdf = null; viewModel.makePdf(tool, name, ordered) },
+            onDismiss = { newPdf = null },
+        )
+    }
+    if (state.makingPdf) PdfWorkingDialog()
     FolderDialogHost(folderDialog, state, viewModel, onChange = { folderDialog = it })
 }
 
@@ -280,6 +329,9 @@ private fun FolderDialogHost(
 private fun HomeUiState.selectedEntries(): List<RecentEntry> =
     allDocuments.filter { it.uri in selection }.map { it.toEntry() }
 
+private fun HomeUiState.canMergeSelection(): Boolean =
+    selection.size > 1 && allDocuments.filter { it.uri in selection }.all { it.extension == "pdf" }
+
 @Composable
 private fun HomeFab(icon: ImageVector, label: Int, onClick: () -> Unit) {
     ExtendedFloatingActionButton(
@@ -293,7 +345,7 @@ private fun HomeFab(icon: ImageVector, label: Int, onClick: () -> Unit) {
 
 /** Replaces the screen title while files are selected in "Belgeler". */
 @Composable
-private fun SelectionBar(count: Int, onClear: () -> Unit, onAddToFolder: () -> Unit) {
+private fun SelectionBar(count: Int, onClear: () -> Unit, onAddToFolder: () -> Unit, onMerge: (() -> Unit)?) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.statusBarsPadding()) {
         Row(
             modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
@@ -307,6 +359,7 @@ private fun SelectionBar(count: Int, onClear: () -> Unit, onAddToFolder: () -> U
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f).padding(start = 8.dp),
             )
+            if (onMerge != null) TextButton(onClick = onMerge) { Text(stringResource(R.string.pdf_merge_short)) }
             TextButton(onClick = onAddToFolder) {
                 Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
                 Text(stringResource(R.string.action_add_to_folder))

@@ -1,11 +1,15 @@
 package dev.docsapp.viewer
 
 import android.content.ContentResolver
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import android.util.Log
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 
@@ -25,6 +29,7 @@ class DocumentPathHandler(
             when (path) {
                 CURRENT_PATH -> resolver.openInputStream(uri)?.let { ok(mimeType ?: BINARY, it) } ?: notFound()
                 SIZE_PATH -> ok("text/plain", bytes.size.toString().byteInputStream())
+                PICTURE_PATH -> pictureAsJpeg()?.let { ok("image/jpeg", it.inputStream()) } ?: notFound()
                 else -> {
                     val (start, end) = parseRangePath(path) ?: return null
                     ok(BINARY, bytes.read(start, end).inputStream())
@@ -37,6 +42,17 @@ class DocumentPathHandler(
             Log.w(TAG, "No permission to read: $uri", e)
             notFound()
         }
+    }
+
+    /** iPhone photos (HEIC) can't be shown by WebView, but Android itself reads them. */
+    private fun pictureAsJpeg(): ByteArray? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+        val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val longest = maxOf(info.size.width, info.size.height)
+            if (longest > MAX_PICTURE_SIDE) decoder.setTargetSampleSize((longest + MAX_PICTURE_SIDE - 1) / MAX_PICTURE_SIDE)
+        }
+        return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }.toByteArray()
     }
 
     private fun ok(type: String, body: InputStream) =
@@ -55,6 +71,9 @@ class DocumentPathHandler(
         const val PREFIX = "/doc/"
         private const val CURRENT_PATH = "current"
         private const val SIZE_PATH = "size"
+        private const val PICTURE_PATH = "picture"
+        private const val MAX_PICTURE_SIDE = 6000
+        private const val JPEG_QUALITY = 92
         private const val BINARY = "application/octet-stream"
         private const val TAG = "DocumentPathHandler"
     }

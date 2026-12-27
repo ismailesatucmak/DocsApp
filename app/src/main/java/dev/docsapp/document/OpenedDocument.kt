@@ -38,10 +38,13 @@ fun ContentResolver.describe(uri: Uri): OpenedDocument {
     // No metadata: either a bare provider or a file that no longer exists. Opening it tells them apart (throws).
     if (name == null) openInputStream(uri)?.close() ?: throw FileNotFoundException("No content for $uri")
     val displayName = name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Belge"
+    val claimed = resolveExtension(displayName, mimeType)
+    // Nothing usable in the name or type: look inside.
+    val extension = if (FileFamily.fromExtension(claimed) != FileFamily.Other) claimed else sniffExtension { openInputStream(uri) } ?: claimed
     return OpenedDocument(
         uri = uri,
         displayName = displayName,
-        extension = resolveExtension(displayName, mimeType),
+        extension = extension,
         mimeType = mimeType,
         sizeBytes = size,
     )

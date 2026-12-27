@@ -71,3 +71,12 @@
 .flow__sheet th {
   vertical-align: top;
 }
+
+.flow__sheet .rtf-table {
+  table-layout: fixed;
+}
+
+.flow__sheet .rtf-table td {
+  padding: 0 7px;
+  overflow-wrap: break-word;
+}

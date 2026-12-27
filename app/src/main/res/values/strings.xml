@@ -19,6 +19,8 @@
     <string name="family_sheet">Excel</string>
     <string name="family_slides">PowerPoint</string>
     <string name="family_pdf">PDF</string>
+    <string name="family_book">Kitap</string>
+    <string name="family_image">Resim</string>
     <string name="family_text">Metin</string>
     <string name="family_other">Diğer</string>
 
@@ -125,4 +127,25 @@
     <string name="pick_files_in_folder">Klasörde</string>
     <string name="selection_count">%1$d seçildi</string>
     <string name="selection_clear">Seçimi kaldır</string>
+
+    <string name="pdf_tools">PDF araçları</string>
+    <string name="pdf_merge">PDF birleştir</string>
+    <string name="pdf_merge_short">Birleştir</string>
+    <string name="pdf_merge_hint">Birden çok PDF\'i tek dosya yap</string>
+    <string name="pdf_merge_name">Birleştirilmiş</string>
+    <string name="pdf_from_images">Resimlerden PDF yap</string>
+    <string name="pdf_from_images_hint">Her resim bir A4 sayfası olur</string>
+    <string name="pdf_images_name">Resimler</string>
+    <string name="pdf_extract_where">Bir PDF\'ten sayfa ayırmak için dosyayı aç, menüden \"Sayfaları ayır\"ı seç.</string>
+    <string name="pdf_new_name">Yeni dosyanın adı</string>
+    <string name="pdf_create">Oluştur</string>
+    <string name="pdf_working">PDF hazırlanıyor…</string>
+    <string name="pdf_move_up">%1$s: yukarı taşı</string>
+    <string name="pdf_move_down">%1$s: aşağı taşı</string>
+    <string name="pdf_merge_needs_two">Birleştirmek için en az iki PDF seç</string>
+    <string name="menu_extract_pages">Sayfaları ayır</string>
+    <string name="extract_label">Sayfalar (1–%1$d)</string>
+    <string name="extract_hint">1-3, 5</string>
+    <string name="extract_info">Seçtiğin sayfalar yeni bir PDF olarak kaydedilir; bu dosya değişmez.</string>
+    <string name="extract_error">1 ile %1$d arasında sayfalar yaz, örneğin 1-3, 5</string>
 </resources>

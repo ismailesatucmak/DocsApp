@@ -13,8 +13,8 @@ android {
         applicationId = "dev.docsapp"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.12.0"
+        versionCode = 16
+        versionName = "0.13.0"
     }
 
     buildTypes {
@@ -90,6 +90,7 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.pdfbox.android)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

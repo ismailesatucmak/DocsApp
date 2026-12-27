@@ -74,6 +74,8 @@ data class FileTypeColors(
     val sheet: Color,
     val slides: Color,
     val pdf: Color,
+    val book: Color,
+    val image: Color,
     val text: Color,
     val other: Color,
 ) {
@@ -82,6 +84,8 @@ data class FileTypeColors(
         FileFamily.Sheet -> sheet
         FileFamily.Slides -> slides
         FileFamily.Pdf -> pdf
+        FileFamily.Book -> book
+        FileFamily.Image -> image
         FileFamily.Text -> text
         FileFamily.Other -> other
     }
@@ -92,6 +96,8 @@ internal val LightFileTypeColors = FileTypeColors(
     sheet = Color(0xFF16A34A),
     slides = Color(0xFFEA580C),
     pdf = Color(0xFFDC2626),
+    book = Color(0xFFA16207),
+    image = Color(0xFFDB2777),
     text = Color(0xFF64748B),
     other = Color(0xFF7C3AED),
 )
@@ -101,6 +107,8 @@ internal val DarkFileTypeColors = FileTypeColors(
     sheet = Color(0xFF4ADE80),
     slides = Color(0xFFFB923C),
     pdf = Color(0xFFF87171),
+    book = Color(0xFFEAB308),
+    image = Color(0xFFF472B6),
     text = Color(0xFF94A3B8),
     other = Color(0xFFA78BFA),
 )

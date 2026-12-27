@@ -1,0 +1,182 @@
+.article {
+  background: var(--bg);
+}
+
+.article__scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* Outside the zoomed element, so enlarging the text doesn't enlarge the margins too. */
+.article__stage {
+  padding: 20px 20px 96px;
+}
+
+.article__body {
+  margin: 0 auto;
+  max-width: 68ch;
+  color: var(--on-surface);
+  font: 400 16px/1.65 var(--font);
+  overflow-wrap: break-word;
+}
+
+.article--book .article__body {
+  font-family: 'Noto Serif', Georgia, serif;
+  font-size: 17px;
+}
+
+/* A web page brings its own colours, made for white. Containment keeps fixed bars inside the page. */
+.article--page {
+  background: #fff;
+}
+
+.article--page .article__stage {
+  padding: 8px 8px 96px;
+}
+
+.article--page .article__body {
+  contain: layout;
+  max-width: none;
+  min-height: 60vh;
+  color: #1c1b19;
+  background: #fff;
+}
+
+.article__body > :first-child {
+  margin-top: 0;
+}
+
+.article__body :is(img, svg, video) {
+  max-width: 100%;
+  height: auto;
+}
+
+.article__body pre {
+  overflow-x: auto;
+  white-space: pre;
+}
+
+:is(.article--note, .article--book) .article__body {
+  & :is(h1, h2, h3, h4, h5, h6) {
+    margin: 1.6em 0 0.5em;
+    font-family: var(--font);
+    font-weight: 700;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
+  & h1 {
+    font-size: 1.75em;
+  }
+
+  & h2 {
+    font-size: 1.4em;
+  }
+
+  & h3 {
+    font-size: 1.18em;
+  }
+
+  & :is(h4, h5, h6) {
+    font-size: 1em;
+  }
+
+  & :is(p, ul, ol, dl, table, blockquote, pre, figure) {
+    margin: 0 0 1em;
+  }
+
+  & :is(ul, ol) {
+    padding-inline-start: 1.5em;
+  }
+
+  & :is(li > ul, li > ol) {
+    margin-bottom: 0;
+  }
+
+  & a[href] {
+    color: var(--primary);
+    text-underline-offset: 0.15em;
+  }
+
+  & blockquote {
+    margin-inline: 1.25em;
+    color: var(--on-surface-variant);
+  }
+
+  & hr {
+    margin: 2em 0;
+    border: 0;
+    border-top: 1px solid var(--outline);
+  }
+
+  & :is(code, kbd, samp) {
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+    background: var(--surface-variant);
+    font: 0.88em ui-monospace, 'Roboto Mono', 'Droid Sans Mono', monospace;
+  }
+
+  & pre {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--surface-variant);
+    line-height: 1.5;
+  }
+
+  & pre code {
+    padding: 0;
+    background: none;
+  }
+
+  /* A wide table scrolls by itself instead of squeezing its columns. */
+  & table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+
+  & :is(th, td) {
+    padding: 6px 10px;
+    border: 1px solid var(--outline);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  & th {
+    background: var(--surface-variant);
+  }
+
+  & li:has(> input[type='checkbox']) {
+    list-style: none;
+    margin-inline-start: -1.4em;
+  }
+}
+
+.article__chapter + .article__chapter {
+  margin-top: 3em;
+}
+
+.article__missing {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px dashed currentColor;
+  border-radius: 6px;
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+/* Not loaded yet (EpubRenderer fills it in near the screen). */
+.article__body img[data-src]:not([src]) {
+  display: block;
+  width: 100%;
+  min-height: 200px;
+}
+
+/* The page's own padding is enough above the first heading. */
+.article:not(.article--page) .article__body > :is(h1, h2, h3):first-child,
+.article:not(.article--page) .article__body > style + .article__chapter > :is(h1, h2, h3):first-of-type {
+  margin-top: 0;
+}

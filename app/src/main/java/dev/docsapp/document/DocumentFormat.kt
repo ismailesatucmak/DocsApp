@@ -1,15 +1,22 @@
 package dev.docsapp.document
 
+/** Keep the lists below in step with formats.ts. */
+private const val TEXT_EXTENSIONS = "txt md markdown json xml log html htm xhtml " +
+    "ini cfg conf properties yaml yml toml env srt vtt tex sql diff patch " +
+    "css js mjs ts tsx jsx java kt py c h cpp hpp cs go rs php rb sh bat ps1 gradle ino"
+
 enum class FileFamily {
-    Word, Sheet, Slides, Pdf, Text, Other;
+    Word, Sheet, Slides, Pdf, Book, Image, Text, Other;
 
     companion object {
         private val BY_EXTENSION: Map<String, FileFamily> = buildMap {
-            listOf("doc", "docx", "odt", "rtf").forEach { put(it, Word) }
-            listOf("xls", "xlsx", "ods", "csv").forEach { put(it, Sheet) }
-            listOf("ppt", "pptx", "odp").forEach { put(it, Slides) }
+            listOf("doc", "docx", "odt", "rtf", "docm", "dot", "dotx", "dotm").forEach { put(it, Word) }
+            listOf("xls", "xlsx", "ods", "csv", "tsv", "xlsm", "xlsb", "xlt", "xltx", "xltm").forEach { put(it, Sheet) }
+            listOf("ppt", "pptx", "odp", "pptm", "pps", "ppsx", "ppsm", "pot", "potx", "potm").forEach { put(it, Slides) }
             put("pdf", Pdf)
-            listOf("txt", "md", "json", "xml", "log").forEach { put(it, Text) }
+            put("epub", Book)
+            listOf("jpg", "jpeg", "jfif", "png", "webp", "gif", "bmp", "svg", "ico", "avif", "heic", "heif").forEach { put(it, Image) }
+            TEXT_EXTENSIONS.split(' ').forEach { put(it, Text) }
         }
 
         fun fromExtension(extension: String): FileFamily = BY_EXTENSION[extension.lowercase()] ?: Other
@@ -36,11 +43,35 @@ private val MIME_TO_EXTENSION: Map<String, String> = mapOf(
     "text/xml" to "xml",
     "application/xml" to "xml",
     "application/rtf" to "rtf",
+    "text/rtf" to "rtf",
+    "text/html" to "html",
+    "application/xhtml+xml" to "html",
+    "text/tab-separated-values" to "tsv",
+    "application/epub+zip" to "epub",
+    "application/vnd.ms-word.document.macroenabled.12" to "docm",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.template" to "dotx",
+    "application/vnd.ms-excel.sheet.macroenabled.12" to "xlsm",
+    "application/vnd.ms-excel.sheet.binary.macroenabled.12" to "xlsb",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.template" to "xltx",
+    "application/vnd.ms-powerpoint.presentation.macroenabled.12" to "pptm",
+    "application/vnd.openxmlformats-officedocument.presentationml.slideshow" to "ppsx",
+    "application/vnd.openxmlformats-officedocument.presentationml.template" to "potx",
+    "image/jpeg" to "jpg",
+    "image/png" to "png",
+    "image/webp" to "webp",
+    "image/gif" to "gif",
+    "image/bmp" to "bmp",
+    "image/x-ms-bmp" to "bmp",
+    "image/svg+xml" to "svg",
+    "image/avif" to "avif",
+    "image/heic" to "heic",
+    "image/heif" to "heif",
 )
 
-val SUPPORTED_MIME_TYPES: Array<String> = MIME_TO_EXTENSION.keys.toTypedArray()
+/** For the file picker. Many phones report less common types as text or as unknown data. */
+val SUPPORTED_MIME_TYPES: Array<String> = (MIME_TO_EXTENSION.keys + listOf("text/*", "image/*", "application/octet-stream")).toTypedArray()
 
-private const val MAX_EXTENSION_LENGTH = 5
+private const val MAX_EXTENSION_LENGTH = 8
 
 fun resolveExtension(displayName: String, mimeType: String?): String {
     val fromName = displayName.substringAfterLast('.', missingDelimiterValue = "").lowercase()

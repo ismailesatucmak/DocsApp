@@ -3,6 +3,12 @@ package dev.docsapp.viewer
 import android.app.Application
 import android.content.ContentResolver
 import android.net.Uri
+import android.util.Log
+import dev.docsapp.library.baseName
+import dev.docsapp.pdf.PdfSource
+import dev.docsapp.pdf.PdfTools
+import dev.docsapp.pdf.pdfFailureMessage
+import dev.docsapp.pdf.savePdfToDownloads
 import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -78,6 +84,9 @@ class ViewerViewModel(
     private val _events = Channel<ViewerEvent>(Channel.BUFFERED)
     val events: Flow<ViewerEvent> = _events.receiveAsFlow()
 
+    private val _makingPdf = MutableStateFlow(false)
+    val makingPdf: StateFlow<Boolean> = _makingPdf.asStateFlow()
+
     private var pendingTarget: SaveTarget? = null
     private var afterSave = AfterSave.Stay
 
@@ -113,6 +122,34 @@ class ViewerViewModel(
 
     fun toggleNightPages() {
         viewModelScope.launch { reading.setNightPages(!nightPages.value) }
+    }
+
+    /** Saves [pages] of the open PDF as a new file and shows it. [label] is what the user typed, for the file name. */
+    fun extractPages(label: String, pages: List<Int>) {
+        val document = (state.value as? ViewerState.Ready)?.document ?: return
+        if (_makingPdf.value) return
+        _makingPdf.value = true
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = PdfTools(app).extract(PdfSource(document.uri, document.displayName), pages)
+                    try {
+                        val name = "${baseName(document.displayName).take(MAX_BASE_NAME)} (sayfa ${label.take(MAX_LABEL)}).pdf"
+                        app.savePdfToDownloads(file, name)
+                    } finally {
+                        file.delete()
+                    }
+                }
+            }
+            _makingPdf.value = false
+            result
+                .onSuccess { _events.send(ViewerEvent.OpenCopy(it)) }
+                .onFailure {
+                    Log.e("ViewerViewModel", "Pages not extracted", it)
+                    _events.send(ViewerEvent.Message(pdfFailureMessage(it) ?: "Sayfalar ayrılamadı"))
+                }
+        }
     }
 
     /** Records where the next editor output should go; the screen then asks the editor for its bytes. */
@@ -174,6 +211,9 @@ class ViewerViewModel(
         else -> "Kopya kaydedilemedi"
     }
 }
+
+private const val MAX_BASE_NAME = 150
+private const val MAX_LABEL = 40
 
 /** By name and size, not URI: a file opened from a chat gets a new URI every time. */
 private val OpenedDocument.readingKey: String get() = "$displayName|$sizeBytes"

@@ -1,9 +1,17 @@
 package dev.docsapp.home
 
 import android.app.Application
+import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.docsapp.document.FileFamily
+import dev.docsapp.document.describe
+import dev.docsapp.home.components.PdfTool
+import dev.docsapp.pdf.PdfSource
+import dev.docsapp.pdf.PdfTools
+import dev.docsapp.pdf.pdfFailureMessage
+import dev.docsapp.pdf.savePdfToDownloads
 import dev.docsapp.libraryStore
 import dev.docsapp.library.DocumentActions
 import dev.docsapp.library.DocumentItem
@@ -47,6 +55,8 @@ data class HomeUiState(
     val selection: Set<String> = emptySet(),
     /** All scanned documents, unfiltered: the "add files" picker searches them itself. */
     val allDocuments: List<DocumentItem> = emptyList(),
+    /** A new PDF is being made. */
+    val makingPdf: Boolean = false,
 ) {
     val favoriteUris: Set<String> = favorites.mapTo(HashSet()) { it.uri }
     val selecting: Boolean get() = selection.isNotEmpty()
@@ -60,6 +70,7 @@ private data class LibraryState(
     val query: DocumentQuery = DocumentQuery(),
     val openFolderId: String? = null,
     val selection: Set<String> = emptySet(),
+    val makingPdf: Boolean = false,
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
@@ -72,6 +83,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val _messages = Channel<String>(Channel.BUFFERED)
     /** One-shot snackbar messages. */
     val messages: Flow<String> = _messages.receiveAsFlow()
+
+    private val _openRequests = Channel<Uri>(Channel.BUFFERED)
+    /** Files to show right away: PDFs that were just made. */
+    val openRequests: Flow<Uri> = _openRequests.receiveAsFlow()
 
     val state: StateFlow<HomeUiState> = combine(library, store.recents, store.favorites, store.folders) {
             lib, recents, favorites, folders ->
@@ -89,6 +104,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             openFolder = folders.firstOrNull { it.id == lib.openFolderId },
             selection = lib.selection,
             allDocuments = lib.all,
+            makingPdf = lib.makingPdf,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
 
@@ -180,6 +196,39 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             store.deleteFolder(folder.id)
             closeFolder()
             _messages.send("Klasör silindi: ${folder.name} (dosyalar telefonda duruyor)")
+        }
+    }
+
+    // PDF tools.
+    /** Names for files that come from the system picker. */
+    suspend fun describeSources(uris: List<Uri>): List<PdfSource> = withContext(Dispatchers.IO) {
+        val resolver = getApplication<Application>().contentResolver
+        uris.map { uri -> PdfSource(uri, runCatching { resolver.describe(uri).displayName }.getOrDefault("Dosya")) }
+    }
+
+    fun makePdf(tool: PdfTool, name: String, sources: List<PdfSource>) {
+        if (library.value.makingPdf) return
+        library.update { it.copy(makingPdf = true, selection = emptySet()) }
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val tools = PdfTools(app)
+                    val file = if (tool == PdfTool.Merge) tools.merge(sources) else tools.fromImages(sources)
+                    try {
+                        app.savePdfToDownloads(file, name)
+                    } finally {
+                        file.delete()
+                    }
+                }
+            }
+            library.update { it.copy(makingPdf = false) }
+            result
+                .onSuccess { _openRequests.send(it) }
+                .onFailure {
+                    Log.e("HomeViewModel", "PDF not made", it)
+                    _messages.send(pdfFailureMessage(it) ?: "PDF oluşturulamadı")
+                }
         }
     }
 

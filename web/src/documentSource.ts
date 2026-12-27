@@ -1,6 +1,8 @@
 // Served by the native side (DocumentPathHandler.kt).
 export const DOCUMENT_URL = '/doc/current'
 const SIZE_URL = '/doc/size'
+/** The picture as JPEG, for camera formats the browser can't read. */
+const PICTURE_URL = '/doc/picture'
 const rangeUrl = (start: number, end: number) => `/doc/range/${start}/${end}`
 
 export class DocumentLoadError extends Error {
@@ -34,6 +36,15 @@ export async function documentSize(): Promise<number> {
 export async function readRange(start: number, end: number): Promise<Uint8Array> {
   return new Uint8Array(await (await request(rangeUrl(start, end))).arrayBuffer())
 }
+
+export async function loadConvertedPicture(): Promise<Uint8Array> {
+  return new Uint8Array(await (await request(PICTURE_URL)).arrayBuffer())
+}
+
+const OLE_MAGIC = [0xd0, 0xcf, 0x11, 0xe0]
+
+/** Office wraps a password-protected .docx, .xlsx or .pptx in the older OLE container. */
+export const isLockedPackage = (bytes: Uint8Array): boolean => OLE_MAGIC.every((byte, i) => bytes[i] === byte)
 
 /** Changes the bytes while they arrive; [last] is true for the final, possibly empty, piece. */
 export type ByteFilter = (chunk: Uint8Array, last?: boolean) => Uint8Array

@@ -28,6 +28,8 @@ Sakin bir okuma aracı. Düz (flat) stil, gölgesiz; hiyerarşi tipografi ve bo�
 | Excel (xls, xlsx, csv, ods) | `#16A34A` | `#4ADE80` |
 | PowerPoint (ppt, pptx, odp) | `#EA580C` | `#FB923C` |
 | PDF | `#DC2626` | `#F87171` |
+| Kitap | `#A16207` | `#EAB308` |
+| Resim | `#DB2777` | `#F472B6` |
 | Metin (txt, md, json, xml, log) | `#64748B` | `#94A3B8` |
 | Diğer | `#7C3AED` | `#A78BFA` |
 
@@ -46,7 +48,7 @@ Renk tek başına gösterge değildir: rozet her zaman uzantıyı da yazar (`DOC
 **Ana ekran (Belgeler)**
 - Büyük başlık "Belgeler" + sağda tema/ayar ikonu.
 - Hap şeklinde arama çubuğu.
-- Yatay filtre chip'leri: Tümü · Word · Excel · PowerPoint · PDF · Metin (sayılarla).
+- Yatay filtre chip'leri: Tümü · Word · Excel · PowerPoint · PDF · Kitap · Metin (sayılarla).
 - "Son açılanlar" yatay kartlar (rozet + ad + zaman).
 - Dosya listesi: rozet karo | ad (1 satır, ellipsis) + "boyut · tarih" | favori yıldızı.
 - FAB (genişletilmiş): "Dosya aç" → sistem dosya seçici.

@@ -14,6 +14,8 @@
   --sheet: #16a34a;
   --slides: #ea580c;
   --pdf: #dc2626;
+  --book: #a16207;
+  --image: #db2777;
   --text: #64748b;
   --other: #7c3aed;
 
@@ -38,6 +40,8 @@
   --sheet: #4ade80;
   --slides: #fb923c;
   --pdf: #f87171;
+  --book: #eab308;
+  --image: #f472b6;
   --text: #94a3b8;
   --other: #a78bfa;
 }

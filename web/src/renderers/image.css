@@ -1,0 +1,23 @@
+.image {
+  background: var(--bg);
+}
+
+.image__scroller {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* `margin: auto` centres a small picture and still lets a large one scroll to its edges. */
+.image__stage {
+  display: flex;
+  margin: auto;
+}
+
+.image__stage img {
+  display: block;
+  flex: none;
+  margin: auto;
+}

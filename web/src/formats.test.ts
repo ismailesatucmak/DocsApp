@@ -22,6 +22,20 @@ describe('resolveFormat', () => {
     expect(resolveFormat('xls')).toEqual({ family: 'sheet', renderer: 'sheet' })
   })
 
+  it('opens templates, slide shows and macro files with the viewer of their format', () => {
+    expect(resolveFormat('docm').renderer).toBe('docx')
+    expect(resolveFormat('xltx').renderer).toBe('sheet')
+    expect(resolveFormat('ppsx').renderer).toBe('pptx')
+    expect(resolveFormat('pps').renderer).toBe('ppt')
+  })
+
+  it('knows books, pictures, web pages and Markdown', () => {
+    expect(resolveFormat('epub')).toEqual({ family: 'book', renderer: 'epub' })
+    expect(resolveFormat('jpg')).toEqual({ family: 'image', renderer: 'image' })
+    expect(resolveFormat('htm').renderer).toBe('html')
+    expect(resolveFormat('md').renderer).toBe('markdown')
+  })
+
   it('treats unknown extensions as unsupported other', () => {
     expect(resolveFormat('exe')).toEqual({ family: 'other', renderer: 'unsupported' })
   })

@@ -61,6 +61,7 @@ fun DocumentsTab(
     viewModel: HomeViewModel,
     onOpen: (Uri) -> Unit,
     onGrantAccess: () -> Unit,
+    onPdfTools: () -> Unit,
     onRename: (DocumentItem) -> Unit,
     onDelete: (DocumentItem) -> Unit,
     onAddToFolder: (DocumentItem) -> Unit,
@@ -77,7 +78,11 @@ fun DocumentsTab(
     }
 
     LazyColumn(contentPadding = PaddingValues(bottom = LIST_BOTTOM_PADDING)) {
-        item(key = "header") { ScreenTitle(stringResource(R.string.home_title), eyebrow = stringResource(R.string.app_name)) }
+        item(key = "header") {
+            ScreenTitle(stringResource(R.string.home_title), eyebrow = stringResource(R.string.app_name)) {
+                TextButton(onClick = onPdfTools, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.pdf_tools)) }
+            }
+        }
 
         if (!state.hasStorageAccess) {
             item(key = "permission") {
@@ -190,7 +195,7 @@ private fun SortOrder.labelRes(): Int = when (this) {
 }
 
 @Composable
-internal fun ScreenTitle(title: String, eyebrow: String? = null) {
+internal fun ScreenTitle(title: String, eyebrow: String? = null, action: @Composable () -> Unit = {}) {
     Spacer(Modifier.height(if (isCompactHeight()) 8.dp else 28.dp))
     if (eyebrow != null) {
         Text(
@@ -200,11 +205,14 @@ internal fun ScreenTitle(title: String, eyebrow: String? = null) {
             modifier = Modifier.padding(horizontal = 20.dp),
         )
     }
-    Text(
-        title,
-        style = MaterialTheme.typography.displayMedium,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp).semantics { heading() },
-    )
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp, bottom = 20.dp)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.displayMedium,
+            modifier = Modifier.weight(1f).padding(horizontal = 20.dp).semantics { heading() },
+        )
+        action()
+    }
 }
 
 @Composable
