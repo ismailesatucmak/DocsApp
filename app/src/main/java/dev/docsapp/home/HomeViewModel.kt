@@ -17,6 +17,7 @@ import dev.docsapp.library.DocumentActions
 import dev.docsapp.library.DocumentItem
 import dev.docsapp.library.DocumentQuery
 import dev.docsapp.library.DocumentScanner
+import dev.docsapp.library.deletionSummary
 import dev.docsapp.library.Folder
 import dev.docsapp.library.RecentEntry
 import dev.docsapp.library.SortOrder
@@ -140,14 +141,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun delete(item: DocumentItem) {
+    /** Deletes the files from the phone. The ones that couldn't be deleted stay selected. */
+    fun deleteAll(items: List<DocumentItem>) {
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) { actions.delete(item) }
-            if (ok) {
-                store.forget(item.uri)
-                updateAll { all -> all.filterNot { it.uri == item.uri } }
-            }
-            _messages.send(if (ok) "Silindi: ${item.name}" else "Dosya silinemedi")
+            val deleted = withContext(Dispatchers.IO) { items.filter(actions::delete) }
+            val gone = deleted.mapTo(HashSet()) { it.uri }
+            gone.forEach { store.forget(it) }
+            library.update { lib -> lib.copy(all = lib.all.filterNot { it.uri in gone }, selection = lib.selection - gone) }
+            _messages.send(deletionSummary(deleted, failed = items.size - deleted.size))
         }
     }
 

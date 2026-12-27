@@ -54,7 +54,7 @@ Renk tek başına gösterge değildir: rozet her zaman uzantıyı da yazar (`DOC
 - FAB (genişletilmiş): "Dosya aç" → sistem dosya seçici.
 - Alt gezinme: Belgeler · Son · Favoriler · Klasörler.
 - Yatay/tablet (≥600dp): alt gezinme yerine yan menü (rail). Kısa ekranda (<480dp) üst çubuk 48dp.
-- Uzun basma → seçim modu: üstte "N seçildi" çubuğu ve "Klasöre ekle"; satırda yıldız/menü yerine onay kutusu, FAB gizli.
+- Uzun basma → seçim modu: üstte "N seçildi" çubuğu; PDF birleştir, klasöre ekle ve sil (kırmızı) ikonları; satırda yıldız/menü yerine onay kutusu, FAB gizli.
 
 **Klasörler**
 - Liste: klasör karosu (44dp, rozetlerle hizalı) + ad + "N dosya · zaman" + ok. FAB: "Yeni klasör".

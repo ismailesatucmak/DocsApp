@@ -18,9 +18,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import dev.docsapp.R
+import dev.docsapp.library.DocumentItem
 import dev.docsapp.library.RenameError
 import dev.docsapp.library.RenameResult
 import dev.docsapp.library.baseName
+import dev.docsapp.library.formatSize
 import dev.docsapp.library.validateRename
 
 @Composable
@@ -63,11 +65,22 @@ private fun RenameError.messageRes(): Int = when (this) {
 }
 
 @Composable
-fun DeleteDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun DeleteDialog(items: List<DocumentItem>, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.delete_title)) },
-        text = { Text(stringResource(R.string.delete_body, name)) },
+        title = {
+            Text(if (items.size == 1) stringResource(R.string.delete_title) else stringResource(R.string.delete_many_title, items.size))
+        },
+        text = {
+            val size = formatSize(items.sumOf { it.sizeBytes })
+            Text(
+                if (items.size == 1) {
+                    stringResource(R.string.delete_body, items.single().name, size)
+                } else {
+                    stringResource(R.string.delete_many_body, size)
+                },
+            )
+        },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)

@@ -29,7 +29,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.MergeType
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.History
@@ -49,7 +52,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,17 +90,17 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var renaming by remember { mutableStateOf<DocumentItem?>(null) }
-    var deleting by remember { mutableStateOf<DocumentItem?>(null) }
+    var deleting by remember { mutableStateOf<List<DocumentItem>>(emptyList()) }
     var folderDialog by remember { mutableStateOf<FolderDialog?>(null) }
     val focusManager = LocalFocusManager.current
     val closeDialogs = {
         renaming = null
-        deleting = null
+        deleting = emptyList()
         folderDialog = null
     }
     // When a dialog window closes, the activity window regains focus and may hand it (and the keyboard) to the
     // search field. Clear it once the dialog is gone, a frame later, after window focus has settled.
-    val dialogOpen = renaming != null || deleting != null || folderDialog != null
+    val dialogOpen = renaming != null || deleting.isNotEmpty() || folderDialog != null
     LaunchedEffect(dialogOpen) {
         if (!dialogOpen) {
             withFrameNanos { }
@@ -162,6 +164,7 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
                         count = state.selection.size,
                         onClear = viewModel::clearSelection,
                         onAddToFolder = { folderDialog = FolderDialog.AddTo(state.selectedEntries(), fromSelection = true) },
+                        onDelete = { deleting = state.selectedDocuments() },
                         // In the order they were picked.
                         onMerge = if (state.canMergeSelection()) ({ startPdf(PdfTool.Merge, state.selection.map(Uri::parse)) }) else null,
                     )
@@ -191,7 +194,7 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
                         onGrantAccess = grantAccess,
                         onPdfTools = { choosingTool = true },
                         onRename = { renaming = it },
-                        onDelete = { deleting = it },
+                        onDelete = { deleting = listOf(it) },
                         onAddToFolder = { folderDialog = FolderDialog.AddTo(listOf(it.toEntry())) },
                     )
                     HomeTab.Recents -> EntriesTab(
@@ -236,10 +239,10 @@ fun HomeScreen(onOpenDocument: (Uri) -> Unit, viewModel: HomeViewModel = viewMod
             onDismiss = closeDialogs,
         )
     }
-    deleting?.let { item ->
+    if (deleting.isNotEmpty()) {
         DeleteDialog(
-            name = item.name,
-            onConfirm = { closeDialogs(); viewModel.delete(item) },
+            items = deleting,
+            onConfirm = { val items = deleting; closeDialogs(); viewModel.deleteAll(items) },
             onDismiss = closeDialogs,
         )
     }
@@ -326,8 +329,9 @@ private fun FolderDialogHost(
     }
 }
 
-private fun HomeUiState.selectedEntries(): List<RecentEntry> =
-    allDocuments.filter { it.uri in selection }.map { it.toEntry() }
+private fun HomeUiState.selectedDocuments(): List<DocumentItem> = allDocuments.filter { it.uri in selection }
+
+private fun HomeUiState.selectedEntries(): List<RecentEntry> = selectedDocuments().map { it.toEntry() }
 
 private fun HomeUiState.canMergeSelection(): Boolean =
     selection.size > 1 && allDocuments.filter { it.uri in selection }.all { it.extension == "pdf" }
@@ -345,7 +349,7 @@ private fun HomeFab(icon: ImageVector, label: Int, onClick: () -> Unit) {
 
 /** Replaces the screen title while files are selected in "Belgeler". */
 @Composable
-private fun SelectionBar(count: Int, onClear: () -> Unit, onAddToFolder: () -> Unit, onMerge: (() -> Unit)?) {
+private fun SelectionBar(count: Int, onClear: () -> Unit, onAddToFolder: () -> Unit, onDelete: () -> Unit, onMerge: (() -> Unit)?) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.statusBarsPadding()) {
         Row(
             modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
@@ -359,13 +363,16 @@ private fun SelectionBar(count: Int, onClear: () -> Unit, onAddToFolder: () -> U
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f).padding(start = 8.dp),
             )
-            if (onMerge != null) TextButton(onClick = onMerge) { Text(stringResource(R.string.pdf_merge_short)) }
-            TextButton(onClick = onAddToFolder) {
-                Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                Text(stringResource(R.string.action_add_to_folder))
-            }
+            if (onMerge != null) SelectionAction(Icons.Rounded.MergeType, R.string.pdf_merge, onMerge)
+            SelectionAction(Icons.Rounded.CreateNewFolder, R.string.action_add_to_folder, onAddToFolder)
+            SelectionAction(Icons.Rounded.DeleteOutline, R.string.action_delete, onDelete, MaterialTheme.colorScheme.error)
         }
     }
+}
+
+@Composable
+private fun SelectionAction(icon: ImageVector, label: Int, onClick: () -> Unit, tint: Color = MaterialTheme.colorScheme.primary) {
+    IconButton(onClick = onClick) { Icon(icon, contentDescription = stringResource(label), tint = tint) }
 }
 
 private data class TabSpec(val tab: HomeTab, val icon: ImageVector, val label: Int)

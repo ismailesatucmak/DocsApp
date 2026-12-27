@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="DocsApp">
+  <circle cx="48" cy="48" r="48" fill="#0f766e"/>
+  <path d="M34 22h20l14 14v34a5 5 0 0 1-5 5H34a5 5 0 0 1-5-5V27a5 5 0 0 1 5-5z" fill="#fff"/>
+  <path d="M54 22l14 14H57a3 3 0 0 1-3-3z" fill="#b7e4de"/>
+  <path d="M37 47h23M37 55h23M37 63h14" stroke="#0f766e" stroke-width="3.6" stroke-linecap="round"/>
+</svg>

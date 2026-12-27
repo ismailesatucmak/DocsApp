@@ -299,6 +299,10 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
   yaklaşık 3 katı). Android'in kendi API'si yalnız görüntü olarak kopyalayabiliyor. 70 MB birleştirme emülatörde 14 sn.
 - EPUB/RTF/DOC/ODT yazdırma da 300 bin karakterle sınırlı (`limitForPrint.ts`).
 
+### v0.14.0 (2026-12-27) — Seçilenleri silme
+- Uzun basınca açılan seçim çubuğunda "Sil": dosyalar çöp kutusuna gitmeden diskten silinir, onayda ve sonuçta açılan yer yazar.
+  Eski Android sürümleri yalnız MediaStore kaydını silebildiği için dosyanın gerçekten gittiği ayrıca denetlenir.
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).

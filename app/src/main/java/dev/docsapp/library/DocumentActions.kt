@@ -27,13 +27,15 @@ class DocumentActions(private val context: Context) {
         return true
     }
 
+    /** Removes the file itself, for good: it doesn't go to a trash folder, so its space is free right away. */
     fun delete(item: DocumentItem): Boolean {
         val uri = Uri.parse(item.uri)
         val viaProvider = runCatching { context.contentResolver.delete(uri, null, null) > 0 }
             .onFailure { Log.w(TAG, "MediaStore delete failed for $uri", it) }
             .getOrDefault(false)
-        if (viaProvider) return true
-        val file = item.path?.let(::File) ?: return false
+        // Older Android versions may only drop their own record and leave the file on the disk.
+        val file = item.path?.let(::File) ?: return viaProvider
+        if (!file.exists()) return true
         if (!file.delete()) return false
         MediaScannerConnection.scanFile(context, arrayOf(file.path), null, null)
         return true

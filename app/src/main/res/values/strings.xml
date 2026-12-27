@@ -48,7 +48,9 @@
     <string name="rename_error_chars">Şu karakterler kullanılamaz: / \\ : * ? \" &lt; &gt; |</string>
     <string name="rename_error_long">Ad çok uzun</string>
     <string name="delete_title">Belge silinsin mi?</string>
-    <string name="delete_body">\"%1$s\" kalıcı olarak silinecek.</string>
+    <string name="delete_body">\"%1$s\" telefondan kalıcı olarak silinecek ve %2$s yer açılacak. Geri alınamaz.</string>
+    <string name="delete_many_title">%1$d dosya silinsin mi?</string>
+    <string name="delete_many_body">Seçtiğin dosyalar telefondan kalıcı olarak silinecek ve %1$s yer açılacak. Geri alınamaz.</string>
 
     <string name="action_open_file">Dosya aç</string>
     <string name="action_back">Geri</string>
@@ -130,7 +132,6 @@
 
     <string name="pdf_tools">PDF araçları</string>
     <string name="pdf_merge">PDF birleştir</string>
-    <string name="pdf_merge_short">Birleştir</string>
     <string name="pdf_merge_hint">Birden çok PDF\'i tek dosya yap</string>
     <string name="pdf_merge_name">Birleştirilmiş</string>
     <string name="pdf_from_images">Resimlerden PDF yap</string>
