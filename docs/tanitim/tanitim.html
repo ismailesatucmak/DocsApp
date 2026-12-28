@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>DocsApp tanıtım animasyonu</title>
+<style>
+@font-face { font-family: Jakarta; src: url("../../app/src/main/res/font/plus_jakarta_sans.ttf"); font-weight: 200 800; }
+:root { --teal: #0f766e; --mint: #dcefeb; --night: #052e2b; --ink: #10201e; --lamp: #ffd23f; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #000; overflow: hidden; }
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0;
+  background: var(--teal); font-family: Jakarta, sans-serif; color: #fff; perspective: 2600px; }
+.wash { position: absolute; inset: 0; }
+#mint { background: var(--mint); } #night { background: var(--night); } #dawn { background: var(--mint); }
+.line { position: absolute; white-space: nowrap; font-weight: 800; letter-spacing: -.035em; line-height: 1.16; overflow: hidden; padding: 0 .08em .06em 0; }
+.line > span { display: block; }
+.small { font-weight: 500; letter-spacing: -.015em; }
+#sheet, .copy { position: absolute; transform-style: preserve-3d; }
+.face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; border-radius: inherit; }
+.back { transform: rotateY(180deg); background: #fff; }
+.front { background: #fff; }
+#paper { position: absolute; left: 0; top: 0; width: 620px; height: 860px; padding: 74px 70px; color: var(--ink); background: #fff; }
+#paper h1 { font-size: 45px; letter-spacing: -.03em; line-height: 1.15; margin-bottom: 14px; }
+#paper p { font-size: 21px; line-height: 1.62; color: #394745; margin-top: 18px; }
+#screen { position: absolute; background: #f7f6f2; overflow: hidden; }
+#zoom { position: absolute; inset: 11.6% 0 0; overflow: hidden; background: #f7f6f2; }
+#screen img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.nag { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 800;
+  letter-spacing: -.02em; line-height: 1.15; }
+.badge { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 34px; display: grid; place-items: center;
+  font-size: 34px; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+.code { position: absolute; left: 0; top: 0; width: 1060px; padding: 44px 48px; font: 500 25px/1.62 "Cascadia Code", Consolas, monospace; color: #10201e; white-space: pre; }
+.code .file { color: #5b716d; font: 600 22px Jakarta; display: block; margin-bottom: 14px; }
+.code .c { color: #5b716d; } .code .k { color: #0f766e; font-weight: 700; } .code .s { color: #b4410e; }
+.mark { background: #ffe27a; border-radius: 6px; }
+.swatch { display: inline-block; width: 24px; height: 24px; border-radius: 6px; vertical-align: -4px; margin-left: 14px; }
+#logo { position: absolute; left: 850px; top: 206px; width: 220px; height: 220px; }
+.center { left: 0; width: 1920px; text-align: center; padding-right: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="wash" id="mint"></div><div class="wash" id="night"></div>
+  <div id="words"></div>
+  <div id="badges"></div>
+  <div class="wash" id="dawn"></div>
+  <div id="copies"></div>
+  <div id="sheet">
+    <div class="face front">
+      <div id="paper">
+        <h1>Kira sözleşmesi</h1>
+        <p>Taraflar, aşağıdaki adreste bulunan dairenin kiralanması konusunda anlaşmıştır.</p>
+        <p>Kira süresi bir yıldır. Kira bedeli her ayın ilk beş günü içinde ödenir.</p>
+        <p>Kiracı, daireyi teslim aldığı gibi korumayı ve süre sonunda aynı durumda geri vermeyi kabul eder.</p>
+        <p>Depozito, daire hasarsız teslim edildiğinde kiracıya geri ödenir.</p>
+        <p>Bu sözleşme iki nüsha olarak düzenlenmiş ve birlikte imzalanmıştır.</p>
+      </div>
+      <div id="screen">
+        <img src="../images/word.png"><img src="../images/excel.png"><img src="../images/sunum.png"><img src="../images/kitap.png"><img src="../images/ana.png">
+      <div id="zoom"><img src="../images/word.png" style="top:-13.12%;height:113.12%"></div></div>
+    </div>
+    <div class="face back" id="back"></div>
+  </div>
+  <div id="nags"></div>
+  <svg id="logo" viewBox="0 0 96 96"><circle cx="48" cy="48" r="48" fill="#0f766e"/><g id="glyph"><path d="M34 22h20l14 14v34a5 5 0 0 1-5 5H34a5 5 0 0 1-5-5V27a5 5 0 0 1 5-5z" fill="#fff"/><path d="M54 22l14 14H57a3 3 0 0 1-3-3z" fill="#b7e4de"/><path id="strokes" d="M37 47h23M37 55h23M37 63h14" stroke="#0f766e" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="60" /></g></svg>
+  <div id="endwords"></div>
+</div>
+<script>
+// Every frame is a pure function of time, so the film can be rendered frame by frame (render.mjs) or watched live in a browser.
+const DURATION = 26
+const $ = (id) => document.getElementById(id)
+const clamp = (x) => Math.min(1, Math.max(0, x))
+const out = (x) => 1 - Math.pow(1 - x, 4)
+const expo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x))
+const into = (x) => x * x * x
+const both = (x) => (x < .5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2)
+const seg = (t, a, b, ease = both) => ease(clamp((t - a) / (b - a)))
+const mix = (a, b, p) => a + (b - a) * p
+
+const LINES = [
+  // text, x, y, size, color, in, out, extra
+  ['Sadece bir belge', 130, 390, 100, '#fff', -1, 3.55],
+  ['açacaktın.', 130, 512, 100, '#fff', -1, 3.6],
+  ['Reklam yok.', 130, 300, 138, '#fff', 3.75, 7.15],
+  ['Hesap yok.', 130, 466, 138, '#fff', 4.75, 7.2],
+  ['Ücret yok.', 130, 632, 138, '#fff', 5.75, 7.25],
+  ['Hepsi tek uygulamada, internetsiz açılır.', 134, 850, 40, '#33514d', 8.5, 13.9, 'small'],
+  ['Belgelerin', 130, 482, 100, '#10201e', 14.35, 16.95],
+  ['telefonunda', 1235, 424, 100, '#10201e', 14.55, 16.95],
+  ['kalır.', 1235, 540, 100, '#10201e', 14.65, 17],
+  ['Kodu açık.', 120, 226, 112, '#fff', 17.75, 21.7],
+  ['İncele.', 120, 420, 84, '#ffd23f', 18.45, 21.75],
+  ['Değiştir.', 120, 530, 84, '#ffd23f', 19.3, 21.8],
+  ['Paylaş.', 120, 640, 84, '#ffd23f', 20.3, 21.85],
+  ['DocsApp', 0, 448, 150, '#10201e', 22.7, 99, 'center', 1],
+  ['Belgelerin sende, kodu herkeste.', 0, 650, 62, '#0f766e', 23.1, 99, 'center', 1],
+  ['github.com/ismailesatucmak/DocsApp', 0, 800, 42, '#10201e', 23.6, 99, 'center small', 1],
+].map(([text, x, y, size, color, a, b, cls = '', end]) => {
+  const el = document.createElement('div')
+  el.className = 'line ' + cls
+  el.style.cssText = `left:${x}px;top:${y}px;font-size:${size}px;color:${color}`
+  el.innerHTML = `<span>${text}</span>`
+  $(end ? 'endwords' : 'words').append(el)
+  return { el, span: el.firstChild, a, b }
+})
+
+const FORMATS = [['Word', '#2563eb'], ['Excel', '#15803d'], ['PowerPoint', '#d9480f'], ['EPUB kitap', '#a16207'], ['PDF ve dahası', '#dc2626']]
+  .map(([text, color], i) => {
+    const el = document.createElement('div')
+    el.className = 'line'
+    el.style.cssText = `left:130px;top:${190 + i * 124}px;font-size:98px`
+    el.innerHTML = `<span>${text}</span>`
+    $('words').append(el)
+    return { el, span: el.firstChild, color }
+  })
+const FORMAT_START = 8.6, FORMAT_STEP = 1.08
+
+// text, x, y, w, h, angle, style, slam time, sweep time, flight direction
+const NAGS = [
+  ['Reklam<br>5 saniye sonra geçilebilir', 1170, 300, 500, 200, -6, 'background:#ffd23f;color:#2a2000;font-size:36px;border-radius:12px', .95, 3.75, [-900, -900]],
+  ['Devam etmek için<br>giriş yap', 1510, 405, 440, 180, 5, 'background:#2563eb;font-size:38px;border-radius:30px', 1.4, 4.75, [1200, -500]],
+  ["Premium'a geç", 1240, 745, 440, 130, -3, 'background:#db2777;font-size:46px;border-radius:70px', 1.75, 5.75, [-700, 1100]],
+  ['Sınırlı fırsat!<br>%80 indirim', 1560, 190, 330, 200, 9, 'background:#ea580c;font-size:42px;border-radius:16px', 2.02, 3.85, [900, -1000]],
+  ['E-posta adresini gir', 1470, 880, 520, 130, 4, 'background:#10201e;font-size:38px;border-radius:14px', 2.25, 4.85, [500, 1100]],
+  ['Deneme süren bitti', 1330, 590, 640, 160, -8, 'background:#dc2626;font-size:58px;border-radius:12px', 2.5, 5.85, [1300, 700]],
+].map(([html, x, y, w, h, angle, css, at, go, fly]) => {
+  const el = document.createElement('div')
+  el.className = 'nag'
+  el.style.cssText = `left:${x - w / 2}px;top:${y - h / 2}px;width:${w}px;height:${h}px;${css}`
+  el.innerHTML = `<span>${html}</span>`
+  $('nags').append(el)
+  return { el, angle, at, go, fly }
+})
+
+const BADGES = [['DOCX', '#2563eb', 420, -120], ['XLSX', '#16a34a', 1500, 1200], ['PPTX', '#ea580c', 1500, -120], ['PDF', '#dc2626', 420, 1200], ['EPUB', '#a16207', 960, -140], ['JPG', '#db2777', 960, 1220]]
+  .map(([text, color, x, y], i) => {
+    const el = document.createElement('div')
+    el.className = 'badge'
+    el.style.background = color
+    el.textContent = text
+    $('badges').append(el)
+    return { el, x, y, at: 14.5 + i * .17 }
+  })
+
+// The real source: viewer/DocumentWebView.kt and ui/theme/Color.kt.
+const codeHtml = `<div class="code"><span class="file">DocumentWebView.kt</span><span class="look"><span class="c">/** The app may use the network for updates,
+    a document never may. */</span>
+<span class="k">private fun</span> blockedResponse() =
+    WebResourceResponse(<span class="s">"text/plain"</span>, <span class="s">"utf-8"</span>,
+        HTTP_FORBIDDEN, <span class="s">"Blocked"</span>, …)</span>
+
+<span class="file">Color.kt</span><span class="k">internal val</span> LightColors = lightColorScheme(
+    primary = Color(<span class="s hex">0xFF0F766E</span>),<i class="swatch"></i>
+    onPrimary = Color(<span class="s">0xFFFFFFFF</span>),
+    background = Color(<span class="s">0xFFF7F6F2</span>),
+    onBackground = Color(<span class="s">0xFF1C1B19</span>),</div>`
+$('back').innerHTML = codeHtml
+const COPIES = [['#7c3aed', -4, -30, -62], ['#ea580c', 6, 70, -70], ['#2563eb', -3, -28, 84], ['#db2777', 5, 60, 80]]
+  .map(([color, angle, dx, dy]) => {
+    const el = document.createElement('div')
+    el.className = 'copy'
+    el.style.background = color
+    $('copies').append(el)
+    return { el, angle, dx, dy }
+  })
+const hex = $('back').querySelector('.hex'), swatch = $('back').querySelector('.swatch'), look = $('back').querySelector('.look')
+
+// Where the sheet is: time, centre x, centre y, width, height, corner radius, tilt.
+const KEYS = [
+  [0, 1370, 540, 620, 860, 6, -3],
+  [7.15, 1370, 540, 620, 860, 6, -3], [8.15, 1400, 540, 440, 956, 58, 0],
+  [13.95, 1400, 540, 440, 956, 58, 0], [14.75, 960, 540, 400, 869, 53, 0],
+  [17, 960, 540, 400, 869, 53, 0], [18, 1290, 540, 1060, 700, 14, 0],
+  [21.7, 1290, 540, 1060, 700, 14, 0], [22.45, 960, 316, 220, 220, 110, 0],
+]
+function sheetAt(t) {
+  for (let i = KEYS.length - 1; i > 0; i--) {
+    const a = KEYS[i - 1], b = KEYS[i]
+    if (t >= a[0]) { const p = seg(t, a[0], b[0]); return a.slice(1).map((v, j) => mix(v, b[j + 1], p)) }
+  }
+  return KEYS[0].slice(1)
+}
+const circle = (el, r, x, y) => { el.style.display = r <= 0 ? 'none' : ''; el.style.clipPath = `circle(${r}px at ${x}px ${y}px)` }
+const reveal = (l, t) => {
+  const y = (1 - seg(t, l.a, l.a + .7, expo)) * 115 - seg(t, l.b, l.b + .35, into) * 115
+  l.el.style.display = t < l.a || t > l.b + .35 ? 'none' : ''
+  l.span.style.transform = `translateY(${y}%)`
+}
+
+function seek(t) {
+  const [cx, cy, w, h, r, tilt] = sheetAt(t)
+  circle($('mint'), seg(t, 7.25, 8.25) * 2100, 1390, 540)
+  circle($('night'), seg(t, 17.05, 18) * 2100, 960, 540)
+  circle($('dawn'), seg(t, 21.95, 22.85) * 1500, 960, 316)
+  LINES.forEach((l) => reveal(l, t))
+
+  FORMATS.forEach((f, i) => {
+    reveal({ ...f, a: 7.9 + i * .07, b: 13.85 + i * .03 }, t)
+    const from = FORMAT_START + i * FORMAT_STEP - .15
+    const on = i === 0 ? 1 - seg(t, from + FORMAT_STEP, from + FORMAT_STEP + .2) : seg(t, from, from + .2) * (i === 4 ? 1 : 1 - seg(t, from + FORMAT_STEP, from + FORMAT_STEP + .2))
+    f.span.style.color = `color-mix(in srgb, ${f.color} ${on * 100}%, #a9c6c1)`
+  })
+
+  // Each nag lands with a small knock on the sheet, then the whole pile is thrown off in pairs.
+  let knock = 0
+  NAGS.forEach((n) => {
+    const land = seg(t, n.at, n.at + .22, out), go = seg(t, n.go, n.go + .6, into)
+    knock += t > n.at + .06 ? Math.exp(-(t - n.at - .06) * 9) * Math.sin((t - n.at) * 38) * 1.1 : 0
+    n.el.style.display = t < n.at || go >= 1 ? 'none' : ''
+    n.el.style.opacity = clamp((t - n.at) / .07)
+    n.el.style.transform = `translate(${n.fly[0] * go}px,${n.fly[1] * go}px) rotate(${n.angle + go * n.fly[0] * .05}deg) scale(${mix(1.7, 1, land)})`
+  })
+
+  const flip = seg(t, 17.05, 18) * 180
+  const swallow = BADGES.reduce((s, b) => s + (t > b.at + .75 ? Math.exp(-(t - b.at - .75) * 10) * .018 : 0), 0)
+  const s = $('sheet')
+  s.style.cssText = `left:${cx - w / 2}px;top:${cy - h / 2}px;width:${w}px;height:${h}px;border-radius:${r}px;` +
+    `transform:rotate(${tilt + knock}deg) rotateY(${flip}deg) scale(${1 + swallow});display:${t > 22.5 ? 'none' : ''}`
+  const phone = seg(t, 7.62, 7.95)
+  s.firstElementChild.style.background = `color-mix(in srgb, #10201e ${phone * 100}%, #fff)`
+  $('paper').style.opacity = 1 - seg(t, 7.3, 7.45)
+  $('paper').style.transform = `scale(${w / 620})`
+  $('paper').style.transformOrigin = '0 0'
+  $('screen').style.cssText = `inset:${11 * w / 440}px;border-radius:${r * .81}px;opacity:${seg(t, 7.3, 7.6)}`
+
+  let page = 0
+  for (let i = 1; i < 5; i++) page += seg(t, FORMAT_START + i * FORMAT_STEP - .2, FORMAT_START + i * FORMAT_STEP + .3)
+  $('zoom').style.transform = `translateY(${-page * 113.12}%)`
+  $('zoom').style.visibility = page < 1 ? '' : 'hidden'
+  $('zoom').firstChild.style.cssText = `top:-13.12%;height:113.12%;transform-origin:50% 16.5%;transform:scale(${mix(1, 1.4, seg(t, 8.55, 9.25))})`
+  ;[...$('screen').querySelectorAll(':scope > img')].forEach((img, i) => { img.style.transform = `translateY(${(i - page) * 100}%)`; img.style.visibility = Math.abs(i - page) < 1 ? '' : 'hidden' })
+
+  BADGES.forEach((b) => {
+    const p = seg(t, b.at, b.at + .8, (x) => x * x * (3 - 2 * x))
+    b.el.style.display = p <= 0 || p >= 1 ? 'none' : ''
+    b.el.style.left = mix(b.x, 960, p) + 'px'
+    b.el.style.top = mix(b.y, 540, p) + 'px'
+    b.el.style.transform = `rotate(${(1 - p) * (b.x === 960 ? 0 : b.x < 960 ? -24 : 24)}deg)`
+  })
+
+  // Read, change, share: each verb does its thing to the code.
+  look.classList.toggle('mark', t > 18.5 && t < 19.35)
+  const typed = Math.floor(clamp((t - 19.45) / .5) * 6)
+  const color = '7C3AED'.slice(0, typed) + '0F766E'.slice(typed)
+  hex.textContent = '0xFF' + color
+  hex.classList.toggle('mark', t > 19.35 && t < 20.35)
+  swatch.style.background = '#' + color
+  $('back').firstElementChild.style.opacity = 1 - seg(t, 21.65, 21.95)
+  $('back').style.background = `color-mix(in srgb, #0f766e ${seg(t, 21.7, 22.3) * 100}%, #fff)`
+  COPIES.forEach((c, i) => {
+    const p = seg(t, 20.35 + i * .09, 20.95 + i * .09, out) * (1 - seg(t, 21.6, 22.1))
+    c.el.style.cssText += `;display:${t < 20.35 || t > 22.45 ? 'none' : 'block'};left:${cx - w / 2}px;top:${cy - h / 2}px;width:${w}px;height:${h}px;border-radius:${r}px;transform:translate(${c.dx * p}px,${c.dy * p}px) rotate(${c.angle * p}deg)`
+  })
+
+  const pop = seg(t, 22.4, 22.95, out)
+  $('logo').style.display = t < 22.44 ? 'none' : ''
+  $('glyph').style.cssText = `transform-origin:48px 48px;transform:scale(${mix(.3, 1, pop)});opacity:${clamp((t - 22.4) / .12)}`
+  $('strokes').style.strokeDashoffset = 60 * (1 - seg(t, 22.6, 23.2))
+}
+window.seek = seek
+window.ready = Promise.all([document.fonts.load('800 40px Jakarta'), ...[...document.images].map((i) => i.decode())])
+
+if (!location.hash) {
+  const fit = () => { $('stage').style.transform = `scale(${Math.min(innerWidth / 1920, innerHeight / 1080)})` }
+  addEventListener('resize', fit); fit()
+  ready.then(() => { const start = performance.now(); (function tick(now) { seek(((now - start) / 1000) % DURATION); requestAnimationFrame(tick) })(start) })
+}
+</script>
+</body>
+</html>

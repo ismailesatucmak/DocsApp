@@ -1,5 +1,9 @@
 <div align="center">
 
+<a href="docs/tanitim/docsapp-tanitim.mp4"><img src="docs/tanitim/onizleme.gif" width="100%" alt="DocsApp tanıtım animasyonu: reklam ve üyelik pencereleri belgenin üstünden savrulur, belge telefonda açılır, arkasında uygulamanın açık kodu görünür"></a>
+
+[Tanıtımı tam kalitede izle (26 sn)](docs/tanitim/docsapp-tanitim.mp4)
+
 <img src="docs/images/logo.svg" width="88" alt="">
 
 # DocsApp
