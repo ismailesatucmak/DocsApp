@@ -125,4 +125,4 @@ Her biri kendi lisansına tabidir. Eski `ppt` görüntüleyicisi (`@file-viewer/
 
 ## Lisans
 
-DocsApp'in kendi kodu [MIT](LICENSE) lisanslıdır. Kullanılan kütüphanelerin lisansları [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) dosyasındadır.
+© 2026 İsmail Esat Uçmak. Tüm hakları saklıdır. Kod yalnızca incelenmesi için paylaşılmıştır; yazılı izin olmadan kopyalanamaz, değiştirilemez, dağıtılamaz veya başka projelerde kullanılamaz. Yayımlanan APK kişisel kullanım için ücretsiz indirilebilir. Kullanılan kütüphanelerin lisansları [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) dosyasındadır.
