@@ -314,6 +314,9 @@ Not: docx-editor bundle boyutu ve mobil dokunma davranışı Faz 0'da ölçülec
 ### v0.15.1 (2026-12-27) — Ayarlar metni
 - Otomatik denetim açıklaması kısaldı. Uygulama içi güncellemenin ilk gerçek denemesi.
 
+### v1.0.1 (2026-12-28) — Deneme sürümü, 1.0.x numaralarına geçiş
+- Yalnız sürüm numarası değişti (0.15.1 → 1.0.1); uygulama içi güncellemeyi denemek için. Sonraki sürümler 1.0.x diye sürer.
+
 ## 5. Test Stratejisi
 - Kotlin: JUnit (format tespiti, repository, ViewModel'lar).
 - Web: Vitest (format yönlendirici, XLSX→HTML dönüştürücü).
